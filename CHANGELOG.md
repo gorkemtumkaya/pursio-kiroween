@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-11-29
+
+### Fixed
+- Google search results can now show "Pursio" as the site name above the link, instead of the bare domain pursio.fun.
+
 ## [0.13.1] - 2026-11-29
 
 ### Changed

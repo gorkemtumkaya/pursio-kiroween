@@ -48,7 +48,12 @@ export default defineNuxtConfig({
       // data-theme is managed by useTheme(); no attribute means "boulder" (DEFAULT_THEME).
       htmlAttrs: { lang: 'en' },
       title: 'Pursio',
-      meta: [{ name: 'theme-color', content: '#2A231E' }],
+      meta: [
+        { name: 'theme-color', content: '#2A231E' },
+        // Site-wide share defaults; pages add their own title, description and image.
+        { property: 'og:site_name', content: 'Pursio' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+      ],
       link: [
         { rel: 'icon', href: '/favicon.ico?v=2', sizes: '32x32' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
@@ -110,7 +115,17 @@ export default defineNuxtConfig({
   },
   // The sample path pages are static files made at build time (spec: sample-path, Req 1.6). Any other
   // /try/<slug> reaches the server, which answers 302 to /new.
-  routeRules: Object.fromEntries(SAMPLE_SLUGS.map((slug) => [`/try/${slug}`, { prerender: true }])),
+  // App and dev pages hold one learner's state, not content for search, so they answer with
+  // X-Robots-Tag noindex. robots.txt does not block them: Google must fetch a page to see noindex.
+  routeRules: {
+    ...Object.fromEntries(SAMPLE_SLUGS.map((slug) => [`/try/${slug}`, { prerender: true }])),
+    ...Object.fromEntries(
+      ['/new', '/path', '/quests', '/fresh', '/profile', '/settings', '/welcome', '/dev/**'].map((route) => [
+        route,
+        { headers: { 'X-Robots-Tag': 'noindex' } },
+      ]),
+    ),
+  },
   nitro: {
     // Hosted on Vercel; supabase is only the database, Auth and pg_cron + pg_net.
     preset: 'vercel',

@@ -6,7 +6,7 @@ import { track } from '~/utils/analytics'
 import { toHobbyLibrary } from '~/utils/cloud-library'
 import { lastActivePath, NEW_HOBBY_PATH } from '~/utils/hobby-store'
 import { decideLanding, pathCheckOf, SITE_URL } from '~/utils/landing'
-import { LANDING_DESCRIPTION, LANDING_TITLE } from '~/utils/landing-copy'
+import { LANDING_COPY, LANDING_DESCRIPTION, LANDING_TITLE } from '~/utils/landing-copy'
 
 /**
  * `/` (spec: landing-page, Req 1, 12, 15.3, 15.4). The server always renders
@@ -30,9 +30,27 @@ const check = computed(() => pathCheckOf(auth.status.value, cloud.status.value, 
 const view = computed(() => decideLanding({ landing: route.query.landing, hint, check: check.value }))
 
 // Literal values, no runtime config (Req 14.7). og.png is supplied by the owner.
-useHead({ title: LANDING_TITLE, link: [{ rel: 'canonical', href: `${SITE_URL}/` }] })
+// The WebSite JSON-LD and og:site_name tell Google the site name ("Pursio") to show
+// above the result; without them it falls back to the domain.
+useHead({
+  title: LANDING_TITLE,
+  link: [{ rel: 'canonical', href: `${SITE_URL}/` }],
+  script: [
+    {
+      key: 'website-jsonld',
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: LANDING_COPY.brandName,
+        url: `${SITE_URL}/`,
+      }),
+    },
+  ],
+})
 useSeoMeta({
   description: LANDING_DESCRIPTION,
+  ogSiteName: LANDING_COPY.brandName,
   ogTitle: LANDING_TITLE,
   ogDescription: LANDING_DESCRIPTION,
   ogType: 'website',

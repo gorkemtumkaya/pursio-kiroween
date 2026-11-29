@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SITE_URL } from '~/utils/landing'
 import { LANDING_COPY } from '~/utils/landing-copy'
 import { COUNTRY_HEADER, countryFromHeader } from '~/utils/paddle-pricing'
 import { PRICING_COPY } from '~/utils/pricing-copy'
@@ -11,7 +12,15 @@ import { PRICING_COPY } from '~/utils/pricing-copy'
  */
 const country = useState('pricing-country', () => countryFromHeader(useRequestHeaders([COUNTRY_HEADER])[COUNTRY_HEADER]))
 
-useHead({ title: `${PRICING_COPY.title} · ${LANDING_COPY.brandName}` })
+const pageTitle = `${PRICING_COPY.title} · ${LANDING_COPY.brandName}`
+useHead({ title: pageTitle, link: [{ rel: 'canonical', href: `${SITE_URL}/pricing` }] })
+useSeoMeta({
+  description: PRICING_COPY.metaDescription,
+  ogTitle: pageTitle,
+  ogDescription: PRICING_COPY.metaDescription,
+  ogType: 'website',
+  ogUrl: `${SITE_URL}/pricing`,
+})
 </script>
 
 <template>

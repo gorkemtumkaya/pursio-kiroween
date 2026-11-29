@@ -1,10 +1,20 @@
 <script setup lang="ts">
+import { SITE_URL } from '~/utils/landing'
 import { LANDING_COPY } from '~/utils/landing-copy'
 import { LEGAL_UPDATED, type LegalDocument } from '~/utils/legal-copy'
 
 /** A legal page with the landing header and footer (spec: landing-page, Req 10). The text is in `legal-copy.ts`. */
 const props = defineProps<{ document: LegalDocument }>()
-useHead({ title: () => `${props.document.title} · ${LANDING_COPY.brandName}` })
+const pageTitle = () => `${props.document.title} · ${LANDING_COPY.brandName}`
+const url = `${SITE_URL}${useRoute().path}`
+useHead({ title: pageTitle, link: [{ rel: 'canonical', href: url }] })
+useSeoMeta({
+  description: () => props.document.intro,
+  ogTitle: pageTitle,
+  ogDescription: () => props.document.intro,
+  ogType: 'website',
+  ogUrl: url,
+})
 </script>
 
 <template>

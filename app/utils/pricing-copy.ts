@@ -4,6 +4,8 @@ export const PRICING_COPY = {
   title: 'Pricing',
   heading: 'Pick your plan',
   intro: 'Start free. Upgrade when you want more.',
+  /** Meta and Open Graph description of /pricing. */
+  metaDescription: 'Pursio is free to start. See what Pursio Plus and founding membership add, and what they cost.',
   frequencyLabel: 'Billing period',
   monthly: 'Monthly',
   yearly: 'Yearly',
