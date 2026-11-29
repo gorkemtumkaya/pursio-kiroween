@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-11-29
+
+### Changed
+- Scrollbars across the app are now thin and rounded, with no grey track, and match the colors of your theme instead of the browser's default.
+
 ## [0.13.0] - 2026-11-26
 
 ### Added

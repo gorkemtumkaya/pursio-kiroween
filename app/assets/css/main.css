@@ -210,4 +210,34 @@
   summary {
     cursor: pointer;
   }
+
+  /*
+   * Every scrollbar (page, sidebar, side panel, sheets, lists): thin, no track, and a
+   * rounded thumb in the muted text color, so it sits on any surface and follows the theme.
+   * :where() keeps specificity at zero, so `scrollbar-themed` and other utilities still win.
+   */
+  :root {
+    --scrollbar-thumb: color-mix(in srgb, var(--pursio-muted) 35%, transparent);
+  }
+
+  :where(*) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  /* Browsers without scrollbar-color (older Safari). */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 9999px;
+    }
+  }
 }
