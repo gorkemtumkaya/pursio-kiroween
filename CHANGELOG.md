@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Google search results can now show "Pursio" as the site name above the link, instead of the bare domain pursio.fun.
+- Search engines now find the public pages through a sitemap and leave out personal pages like your path, quests and settings. Pricing and the legal pages get proper descriptions in search and link previews.
 
 ## [0.13.1] - 2026-11-29
 
