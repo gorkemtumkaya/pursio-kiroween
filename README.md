@@ -52,7 +52,7 @@ Then fill in `.env`. Never commit it.
 | `NUXT_PUBLIC_SUPABASE_ANON_KEY` | The anon (public) key |
 | `NUXT_SUPABASE_SERVICE_ROLE_KEY` | The service role key. Server only, never expose it. Used for videos, Fresh, account deletion, the waitlist and billing. |
 | `NUXT_LLM_PROVIDER` | `anthropic` or `openai` |
-| `NUXT_LLM_MODEL` | A model of that provider, e.g. `claude-sonnet-5-5` |
+| `NUXT_LLM_MODEL` | A model of that provider, e.g. `claude-haiku-5-5` (the default) or `gpt-5-mini` |
 | `NUXT_LLM_API_KEY` | Your API key for that provider |
 
 **Optional**

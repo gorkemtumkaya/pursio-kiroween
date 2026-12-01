@@ -3,7 +3,7 @@ export const PROVIDERS = ['anthropic', 'openai'] as const satisfies readonly Pro
 export const PROVIDER_LABELS: Record<Provider, string> = { anthropic: 'Anthropic', openai: 'OpenAI' }
 /** First entry is the default model for the provider (Req 11.3). */
 export const MODEL_PRESETS: Record<Provider, readonly [string, ...string[]]> = {
-  anthropic: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-1'],
+  anthropic: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'],
   openai: ['gpt-5-mini', 'gpt-5', 'gpt-4.1-mini'],
 }
 export const ERROR_CODES = [

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-01
+
+### Changed
+- When you use your own Anthropic key, Settings now offers Claude Haiku 5.5 (the new default), Sonnet 5.5 and Opus 5.5. If you had picked a model that is no longer listed, Pursio switches you to Haiku 5.5 and keeps your saved key. (spec: ai-skill-tree-generation)
+
 ## [0.13.2] - 2026-11-29
 
 ### Fixed

@@ -13,14 +13,12 @@ export interface LlmSettings {
   apiKey: string
 }
 
-const storedSettingsSchema = z
-  .object({
-    provider: z.enum(PROVIDERS),
-    preset: z.string(),
-    customModel: z.string(),
-    apiKey: z.string(),
-  })
-  .refine((s) => MODEL_PRESETS[s.provider].includes(s.preset))
+const storedSettingsSchema = z.object({
+  provider: z.enum(PROVIDERS),
+  preset: z.string(),
+  customModel: z.string(),
+  apiKey: z.string(),
+})
 
 export function emptySettings(): LlmSettings {
   return { provider: 'anthropic', preset: MODEL_PRESETS.anthropic[0], customModel: '', apiKey: '' }
@@ -43,8 +41,10 @@ export function serializeSettings(s: LlmSettings): string {
 
 /**
  * `null` gives empty settings. Invalid JSON or a shape mismatch (unknown provider,
- * preset outside that provider's list, missing or non-string fields) gives empty
- * settings with `invalid: true` (Req 11.7, 11.8).
+ * missing or non-string fields) gives empty settings with `invalid: true` (Req 11.7, 11.8).
+ * A preset no longer in the provider's list (a retired model) becomes the provider's
+ * first Model_Preset; the key and custom model are kept, so a model list update never
+ * wipes a learner's saved key.
  */
 export function parseStoredSettings(raw: string | null): { settings: LlmSettings; invalid: boolean } {
   if (raw === null) return { settings: emptySettings(), invalid: false }
@@ -58,7 +58,9 @@ export function parseStoredSettings(raw: string | null): { settings: LlmSettings
   if (!parsed.success) {
     return { settings: emptySettings(), invalid: true }
   }
-  const { provider, preset, customModel, apiKey } = parsed.data
+  const { provider, customModel, apiKey } = parsed.data
+  const presets = MODEL_PRESETS[provider]
+  const preset = presets.includes(parsed.data.preset) ? parsed.data.preset : presets[0]
   return { settings: { provider, preset, customModel, apiKey }, invalid: false }
 }
 
