@@ -17,7 +17,6 @@ None open.
 | APP-FRESH-02 | Low | Fresh video cards ([app/components/fresh/FreshVideoCard.vue](app/components/fresh/FreshVideoCard.vue)) | Reported by the owner: card layout needs fixes. Details still to be written down. | Compare with `dev_docs/Mobile · Fresh@1x.png` and `dev_docs/Desktop · Fresh@1x.png`. |
 | APP-FRESH-03 | Low | Fresh hero card ([app/components/fresh/FreshHeroCard.vue](app/components/fresh/FreshHeroCard.vue)) | Reported by the owner: hero card layout needs fixes. Details still to be written down. | Compare with the same Fresh mockups. |
 | APP-FRESH-06 | Medium | Best_Section order in [shared/utils/fresh-view.ts](shared/utils/fresh-view.ts) (Req 9.11) | Under "All skills" the Selected_Path's window fills the first 8 Best cards; other hobbies get the last 3 or 4. | Mix hobbies; plan `.kiro/changes/2026-11-17-fresh-layout-and-variety.md`, G4. |
-| APP-FRESH-07 | High | Fresh check job: cron `fresh-check` → [server/api/fresh/check.post.ts](server/api/fresh/check.post.ts) → [server/utils/fresh/check.ts](server/utils/fresh/check.ts) | Reported 2026-11-17: Fresh never shows "New for your path"; every day it says "No new videos today". Only pool videos from the skill pipeline appear. Cause (setup, 2026-11-17): every `fresh-check` cron run returns "0 rows", because Vault was never set up (owner, 2026-11-17): no `video_drain_app_url`, `video_drain_secret` or `fresh_check_secret`. No Fresh check has ever run, and the `video-drain` job has never sent a request either. | Create the Vault secret(s) and set the same value as `NUXT_FRESH_CHECK_SECRET` on Vercel (see `supabase/README.md`, "Fresh check job"). Follow-up: make a silent skip visible, e.g. a warning in the README or a health check. |
 | APP-FRESH-08 | Medium | [server/utils/fresh/check.ts](server/utils/fresh/check.ts) (`sources.length === 0` → `storeAll([], [])`), [schedule.ts](server/utils/fresh/schedule.ts) `isDue` | A check with no Channel_Sources counts as a success, so the hobby is not checked again for 24 h even when sources appear minutes later. Seen 2026-11-17: coffee brewing checked at 20:30 with 0 sources, 2 sources added afterwards, never read. | Don't record a success (or use a short retry, e.g. 1 h) when the key had no sources. Needs a spec change (Req 4.13, 3.5). |
 | APP-SEC-01 | Medium | [server/utils/rate-limiter.ts](server/utils/rate-limiter.ts), used by [server/utils/llm-runtime.ts](server/utils/llm-runtime.ts), video and fresh runtimes | Limits are kept in memory per serverless instance, and keyed by user id. Anonymous accounts are free to create, so a script can spread tree generations over new sessions and over Vercel instances and spend the default LLM key beyond 10 per user per hour. The only brake is Supabase's anonymous sign-in limit per IP (documented in `supabase/README.md`). | Move the limit to Postgres (a counter table or function shared by all instances), and add a global daily cap on default-key calls. |
 
@@ -26,6 +25,14 @@ None open.
 None yet.
 
 ## Fixed
+
+### APP-FRESH-07 · High · The Fresh check job never ran in production
+- **Introduced:** 6b0f02f (2026-11-15), shipped in v0.4.0: the `fresh-check` cron was scheduled before its Vault secrets existed
+- **Fixed in:** production setup, no commit; the date was not recorded. The owner confirmed on 2026-12-02 that Fresh works
+- **Impact while it existed:** Fresh never showed "New for your path"; every day it said "No new videos today", and only pool videos from the skill pipeline appeared. Reported 2026-11-17. Every `fresh-check` cron run returned "0 rows", and the `video-drain` job sent no request either.
+- **Data / analytics impact:** no Fresh check ran in that period, so no new videos were stored for it
+- **Fix:** setup, not code. Cause found on 2026-11-17: Vault had no `video_drain_app_url`, `video_drain_secret` or `fresh_check_secret` (see `supabase/README.md`, "Fresh check job"). Follow-up kept from the open entry: make a silent skip visible, for example with a health check
+- **Tests:** none (setup)
 
 ### APP-ANALYTICS-01 · Medium · Server analytics events did not join the visitor's funnel
 - **Introduced:** 3b19d5c (2026-11-18), shipped in v0.6.0; copied to the intake route in 6338987 (2026-11-21)

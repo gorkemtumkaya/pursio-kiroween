@@ -2,7 +2,7 @@
 
 **Turn any hobby into a path you can actually follow.**
 
-Type a hobby (bouldering, film photography, guitar...) and Pursio builds a personal skill tree for it. Each skill comes with small quests and fresh videos and articles from across the web, so you always know what to learn next and can see how far you've come.
+Type a hobby (bouldering, film photography, guitar...) and Pursio builds a personal skill tree for it. Each skill comes with small quests and videos picked for it from YouTube, so you always know what to learn next and can see how far you've come.
 
 ## Why
 Getting better at a hobby is hard when content is scattered, you don't know what to learn next, and progress is invisible. Pursio gives you a clear path, a reason to come back every day, and a small companion, Wick, who lights the way.
