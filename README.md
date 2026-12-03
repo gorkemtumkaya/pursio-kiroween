@@ -15,7 +15,7 @@ Getting better at a hobby is hard when content is scattered, you don't know what
 - Wick, a lantern spirit who dresses for your hobby
 
 ## Demo
-[Live app](https://pursio.fun) · [Demo video](#)
+[Live app](https://pursio.fun) · [Demo video](https://youtu.be/0slk35r-H0g)
 
 ## Run locally
 
