@@ -15,7 +15,7 @@ Getting better at a hobby is hard when content is scattered, you don't know what
 - Wick, a lantern spirit who dresses for your hobby
 
 ## Demo
-[Live app](https://pursio.fun) · [Demo video](https://youtu.be/0slk35r-H0g)
+[Live app](https://kiroween.pursio.fun) · [Demo video](https://youtu.be/0slk35r-H0g)
 
 ## Run locally
 
@@ -87,7 +87,7 @@ To run them on a schedule against a deployed app, see "Video drain job" and "Fre
 | `yarn samples` | Rebuild the `/try/<hobby>` sample pages from `data/sample-paths.json` |
 
 ## Built with
-Nuxt, Supabase and Kiro, for the Kiroween 2026 hackathon.
+Nuxt, Supabase and Kiro, and submitted to Kiroween 2026.
 
 ## License
 Code: AGPL-3.0. The Pursio name, logo and the Wick mascot are not covered by the license; all rights reserved.
