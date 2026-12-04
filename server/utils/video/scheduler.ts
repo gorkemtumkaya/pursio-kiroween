@@ -7,6 +7,7 @@
 import type { Level, SkillNode, SkillTree } from '../../../shared/types/skill-tree'
 import { nextPacificMidnight, pacificDay } from '../../../shared/utils/pacific-time'
 import { languageCode, poolKey } from '../../../shared/utils/video-normalize'
+import { noteRequestFailure } from '../request-watch'
 import { runPipeline, type PipelineDeps, type PipelineJob, type PipelineOutcome } from './pipeline'
 import {
   LEASE_TIMEOUT_S,
@@ -151,6 +152,8 @@ function stored(job: FillJob): StoredFillJob {
 /** Fixed labels only: no keys, bodies or messages (Req 9.13). */
 function logFailure(poolKeyValue: string, type: string): void {
   console.error('[video]', { poolKey: poolKeyValue, type })
+  // The label only, for the PostHog log line of the request that runs this job; the pool key holds hobby text.
+  noteRequestFailure(type)
 }
 
 type Assessment = 'fresh' | 'in_progress' | 'backoff' | 'needs_fill'

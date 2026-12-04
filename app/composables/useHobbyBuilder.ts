@@ -6,7 +6,7 @@ import { startLevelFor } from '#shared/utils/learner-profile'
 import { countedHobbies, hobbyLimitBlocks, type LimitHobby } from '#shared/utils/hobby-limit'
 import { normalizeHobby } from '#shared/utils/llm'
 import { loadSkillTree } from '#shared/utils/skill-tree-load'
-import { analyticsHeaders, track } from '~/utils/analytics'
+import { analyticsHeaders, buildFailureProps, sendEvent, track } from '~/utils/analytics'
 import { hobbyPath, readTreeWithProfile } from '~/utils/hobby-store'
 import { buildIntakeRequest, runIntake } from '~/utils/intake-client'
 import {
@@ -286,7 +286,10 @@ export function useHobbyBuilder() {
     lastBuild = { hobby: normalizeHobby(value), profile }
     // The token as held right now; without one nothing is sent (spec: accounts-cloud-save, Req 9.12, 9.14).
     const token = await readToken()
-    if (token === null) return
+    if (token === null) {
+      sendEvent(posthog, 'path_build_failed', buildFailureProps({ code: 'unauthorized', noSession: true, usesOwnKey: request.usesOwnKey }))
+      return
+    }
     if (disposed) return
     panel.value = null
     state.value = 'generating'
@@ -299,7 +302,14 @@ export function useHobbyBuilder() {
 
     const current = new AbortController()
     controller = current
-    const abortTimer = setTimeout(() => current.abort(), TIMEOUT_MS)
+    // Analytics only: why the build failed as this page saw it. The server cannot log a
+    // timeout or a dropped connection, because it never sees them.
+    let timedOut = false
+    let thrown: unknown
+    const abortTimer = setTimeout(() => {
+      timedOut = true
+      current.abort()
+    }, TIMEOUT_MS)
     let code: ErrorCode
     try {
       const response = await $fetch<unknown>('/api/tree', {
@@ -327,6 +337,7 @@ export function useHobbyBuilder() {
       }
       code = errorCodeFrom(response)
     } catch (e) {
+      thrown = e ?? null
       code = current.signal.aborted ? 'timeout' : errorCodeFrom(errorData(e))
     } finally {
       clearTimeout(abortTimer)
@@ -337,6 +348,10 @@ export function useHobbyBuilder() {
     if (code === 'hobby_limit') {
       state.value = 'limit'
       return
+    }
+    // A learner who left the page aborted the request; that is not a failure.
+    if (!disposed) {
+      sendEvent(posthog, 'path_build_failed', buildFailureProps({ code, timedOut, error: thrown, usesOwnKey: request.usesOwnKey }))
     }
     // Keep the typed hobby, the Note and the profile so the learner can retry (Req 8.4, 13.1).
     showError(code)

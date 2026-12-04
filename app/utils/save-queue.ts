@@ -10,7 +10,8 @@ export interface SaveQueue<T> {
 }
 
 export interface SaveQueueHooks {
-  onFailure?: () => void
+  /** Gets what the write threw. */
+  onFailure?: (error: unknown) => void
   onSuccess?: () => void
 }
 
@@ -49,11 +50,11 @@ export function createSaveQueue<T>(write: (value: T) => Promise<void>, hooks: Sa
         if (next) start(next.value)
         else release()
       },
-      () => {
+      (error: unknown) => {
         inFlight = false
         failed = waiting ?? { value }
         waiting = null
-        hooks.onFailure?.()
+        hooks.onFailure?.(error)
         release()
       },
     )

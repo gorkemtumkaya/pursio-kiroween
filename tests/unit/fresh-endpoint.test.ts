@@ -381,7 +381,8 @@ describe('Fresh_Endpoint import boundary (Req 3.11, 8.6)', () => {
     for (const m of source.matchAll(re)) {
       if (m[2]) continue // import type / export type
       const spec = m[4] ?? ''
-      if (!spec.startsWith('.')) continue
+      // A JSON file is data (the package version), not a module of the graph.
+      if (!spec.startsWith('.') || spec.endsWith('.json')) continue
       const names = (m[3] ?? '').replace(/[{}\s]/g, '').split(',').filter(Boolean)
       // `import { type A, type B } from` brings no value either.
       if (names.length > 0 && names.every((n) => n.startsWith('type'))) continue
@@ -426,7 +427,14 @@ describe('Fresh_Endpoint import boundary (Req 3.11, 8.6)', () => {
     expect(runtime.has('server/utils/video/select-provider.ts')).toBe(true)
   })
 
-  it('the Fresh_Endpoint route imports only the handler and the runtime deps', () => {
-    expect(valueImports('server/api/fresh.post.ts').sort()).toEqual(['server/utils/fresh/handlers.ts', 'server/utils/fresh/runtime.ts'])
+  it('the Fresh_Endpoint route imports only the handler, the runtime deps and the request log', () => {
+    expect(valueImports('server/api/fresh.post.ts').sort()).toEqual([
+      'server/utils/fresh/handlers.ts',
+      'server/utils/fresh/runtime.ts',
+      'server/utils/request-watch.ts',
+    ])
+    // The request log only writes a PostHog log line: it reaches no check, provider, model adapter or scheduler.
+    const log = graph('server/utils/request-watch.ts')
+    for (const file of log) expect(file, file).not.toMatch(/server\/utils\/(fresh|video|providers)\//)
   })
 })

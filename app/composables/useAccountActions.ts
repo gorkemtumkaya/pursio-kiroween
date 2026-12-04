@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { bearerHeader } from '#shared/utils/auth'
 import { clearActiveHobbyId, clearSavePromptDismissed } from '~/utils/active-hobby'
+import { failureCode, sendCloudFailure } from '~/utils/analytics'
 import { AUTH_MESSAGES } from '~/utils/auth-logic'
 
 /** Client-side limit of the delete request (Req 11.12). */
@@ -26,7 +27,10 @@ export function useAccountActions() {
     logoutError.value = null
     const done = await auth.logout()
     logoutBusy.value = false
-    if (!done) logoutError.value = AUTH_MESSAGES.logoutFailed
+    if (!done) {
+      logoutError.value = AUTH_MESSAGES.logoutFailed
+      sendCloudFailure(posthog, 'log_out', 'sign_out_failed')
+    }
   }
 
   const deleteOpen = ref(false)
@@ -42,21 +46,23 @@ export function useAccountActions() {
     deleteOpen.value = false
   }
 
-  async function requestDelete(): Promise<boolean> {
+  /** Null when the account was deleted, else a short code of the failure, for analytics only. */
+  async function requestDelete(): Promise<string | null> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), DELETE_TIMEOUT_MS)
     try {
       const token = await auth.accessToken()
-      if (token === null) return false
+      if (token === null) return 'no_session'
       const response = await $fetch<unknown>('/api/account', {
         method: 'DELETE',
         headers: bearerHeader(token),
         signal: controller.signal,
         retry: 0,
       })
-      return typeof response === 'object' && response !== null && (response as Record<string, unknown>).ok === true
-    } catch {
-      return false
+      const deleted = typeof response === 'object' && response !== null && (response as Record<string, unknown>).ok === true
+      return deleted ? null : 'bad_response'
+    } catch (error) {
+      return controller.signal.aborted ? 'timeout' : failureCode(error)
     } finally {
       clearTimeout(timer)
     }
@@ -67,9 +73,11 @@ export function useAccountActions() {
     if (deleteBusy.value) return
     deleteBusy.value = true
     deleteError.value = null
-    if (!(await requestDelete())) {
+    const failure = await requestDelete()
+    if (failure !== null) {
       deleteError.value = AUTH_MESSAGES.deleteFailed
       deleteBusy.value = false
+      sendCloudFailure(posthog, 'delete_account', failure)
       return
     }
     posthog?.capture('account_deleted')

@@ -3,6 +3,7 @@ import { DISTINCT_ID_HEADER, SESSION_ID_HEADER } from '../../shared/utils/analyt
 import { readAnalyticsIdentity } from '../utils/analytics-events'
 import { handleIntakeRequest } from '../utils/intake-handlers'
 import { intakeDeps } from '../utils/intake-runtime'
+import { watchRequest } from '../utils/request-watch'
 
 /** Reads a learner's Note into a Learner_Profile (spec: path-intake, Requirement 2). */
 export default defineEventHandler(async (event) => {
@@ -14,7 +15,11 @@ export default defineEventHandler(async (event) => {
     distinctId: getHeader(event, DISTINCT_ID_HEADER),
     sessionId: getHeader(event, SESSION_ID_HEADER),
   })
-  const result = await handleIntakeRequest({ body, headerKey, authorization, analytics }, intakeDeps())
+  const watch = watchRequest({ route: '/api/intake', name: 'intake', headers: getHeaders(event) })
+  const deps = intakeDeps()
+  deps.verifyToken = watch.verifyToken(deps.verifyToken)
+  deps.log = watch.log(deps.log)
+  const result = await watch.run(() => handleIntakeRequest({ body, headerKey, authorization, analytics }, deps))
   setResponseStatus(event, result.status)
   return result.body
 })

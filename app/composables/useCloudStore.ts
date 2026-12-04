@@ -4,6 +4,7 @@ import type { Progress } from '#shared/types/progress'
 import type { Theme } from '#shared/types/theme'
 import { isTheme } from '#shared/utils/theme'
 import { setActiveHobbyId } from '~/utils/active-hobby'
+import { failureCode, sendCloudFailure, type CloudAction } from '~/utils/analytics'
 import { normalizeDisplayName } from '~/utils/auth-logic'
 import { createCloudApi, type CloudApi } from '~/utils/cloud-api'
 import {
@@ -121,6 +122,11 @@ export function useCloudStore() {
     return client && userId !== '' ? createCloudApi(client, userId) : null
   }
 
+  /** Analytics only: tells PostHog which action failed and with which code. Never throws. */
+  function reportFailure(action: CloudAction, error: unknown): void {
+    sendCloudFailure(posthog, action, failureCode(error))
+  }
+
   function setPaths(next: CloudPath[]): void {
     state.value = { ...state.value, paths: next }
   }
@@ -155,8 +161,9 @@ export function useCloudStore() {
       // A valid, different theme is applied and replaces the one in localStorage (Req 7.1);
       // a bad or missing one changes nothing and is not written back (Req 7.7).
       if (stored !== null && stored !== theme.value) setTheme(stored)
-    } catch {
+    } catch (error) {
       // Keep the current theme and an empty name.
+      if (run === generation) reportFailure('load_profile', error)
     }
   }
 
@@ -192,15 +199,19 @@ export function useCloudStore() {
             clearLegacyData(browserStorage)
           } else {
             toast.show(CLOUD_MESSAGES.importFailed)
+            sendCloudFailure(posthog, 'import_saved_paths', 'import_failed')
           }
           rows = await loadRows(cloud)
           if (run !== generation) return
         }
       }
       state.value = { ...state.value, status: 'ready', paths: buildCloudPaths(rows.pathRows, rows.progressRows) }
-    } catch {
+    } catch (error) {
       // No fallback to localStorage, and no Progress write until a load succeeds (Req 5.9, 6.11).
-      if (run === generation) state.value = { ...state.value, status: 'error', paths: [] }
+      if (run === generation) {
+        state.value = { ...state.value, status: 'error', paths: [] }
+        reportFailure('load_paths', error)
+      }
     }
   }
 
@@ -220,8 +231,9 @@ export function useCloudStore() {
     if (!cloud || !path) return false
     try {
       await cloud.setArchived(path.pathId, archived)
-    } catch {
+    } catch (error) {
       toast.show(CLOUD_MESSAGES.changeFailed)
+      reportFailure(archived ? 'archive_hobby' : 'restore_hobby', error)
       return false
     }
     setPaths(withArchived(state.value.paths, id, archived))
@@ -242,8 +254,9 @@ export function useCloudStore() {
     const removed = JSON.parse(JSON.stringify(path)) as CloudPath
     try {
       await cloud.deletePath(path.pathId)
-    } catch {
+    } catch (error) {
       toast.show(CLOUD_MESSAGES.changeFailed)
+      reportFailure('delete_hobby', error)
       return null
     }
     queues.delete(path.pathId)
@@ -270,8 +283,9 @@ export function useCloudStore() {
         await cloud.deletePath(removed.pathId).catch(() => undefined)
         throw error
       }
-    } catch {
+    } catch (error) {
       toast.show(CLOUD_MESSAGES.changeFailed)
+      reportFailure('undo_delete_hobby', error)
       return false
     }
     setPaths(withPath(state.value.paths, removed))
@@ -299,6 +313,7 @@ export function useCloudStore() {
    */
   function makeQueue<T>(
     key: string,
+    action: CloudAction,
     write: (value: T, cloud: CloudApi) => Promise<void>,
     isCurrent: (queue: SaveQueue<T>) => boolean,
   ): SaveQueue<T> {
@@ -311,8 +326,9 @@ export function useCloudStore() {
       },
       {
         // No automatic retry: the toast stays until Retry, Dismiss or a later successful write (Req 6.4, 6.5).
-        onFailure: () => {
+        onFailure: (error) => {
           if (!isCurrent(queue)) return
+          reportFailure(action, error)
           failureToasts.set(
             key,
             toast.show(CLOUD_MESSAGES.progressFailed, { label: 'Retry', run: () => queue.retry() }, { sticky: true }),
@@ -335,6 +351,7 @@ export function useCloudStore() {
     const userId = state.value.userId
     const queue = makeQueue<ProgressWrite>(
       pathId,
+      'save_progress',
       (value, cloud) => cloud.upsertProgress(toProgressRow(pathId, userId, value.progress, value.completedAt, value)),
       (q) => queues.get(pathId) === q,
     )
@@ -346,6 +363,7 @@ export function useCloudStore() {
     if (rewardQueue) return rewardQueue
     const queue = makeQueue<WeeklyReward>(
       REWARD_KEY,
+      'save_weekly_reward',
       (value, cloud) => cloud.updateProfile({ weekly_reward_week: value.week, weekly_reward_count: value.count }),
       (q) => rewardQueue === q,
     )
@@ -438,7 +456,8 @@ export function useCloudStore() {
     let raw: unknown
     try {
       raw = await cloud.resetProgress(scope, mode, target?.pathId ?? null)
-    } catch {
+    } catch (error) {
+      reportFailure('reset_progress', error)
       return null
     }
     cancelQueues(keys, plan.resetsReward)
@@ -459,6 +478,7 @@ export function useCloudStore() {
     const cloud = api()
     if (!cloud) {
       toast.show(CLOUD_MESSAGES.undoFailed)
+      sendCloudFailure(posthog, 'undo_reset_progress', 'no_session')
       return false
     }
     const keys = snapshot.rows.map((row) => row.path_id)
@@ -466,8 +486,9 @@ export function useCloudStore() {
     await settleQueues(keys, withReward)
     try {
       await cloud.restoreProgress(snapshot.rows, snapshot.reward)
-    } catch {
+    } catch (error) {
       toast.show(CLOUD_MESSAGES.undoFailed)
+      reportFailure('undo_reset_progress', error)
       return false
     }
     cancelQueues(keys, withReward)
@@ -487,9 +508,10 @@ export function useCloudStore() {
     try {
       await cloud.updateProfile(patch)
       return true
-    } catch {
+    } catch (error) {
       // The screen keeps the chosen value; nothing is retried (Req 7.5).
       toast.show(CLOUD_MESSAGES.profileFailed)
+      reportFailure('save_profile', error)
       return false
     }
   }

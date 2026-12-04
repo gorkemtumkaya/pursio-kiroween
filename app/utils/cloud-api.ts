@@ -43,12 +43,26 @@ export interface CloudApi {
   touchPathOpened(pathId: string): Promise<void>
 }
 
-/** A failed call. It carries no Supabase message, so none can reach the screen. */
+/**
+ * A failed call. It carries no Supabase message, so none can reach the screen. `code` is a short
+ * label for analytics only: the Postgres or PostgREST code (such as `42501`), `network` when the
+ * request did not reach Supabase, `no_row` for an update that matched nothing, else `unknown`.
+ */
 export class CloudError extends Error {
-  constructor() {
+  readonly code: string
+  constructor(code = 'unknown') {
     super('cloud_request_failed')
     this.name = 'CloudError'
+    this.code = code
   }
+}
+
+/** The label of a Supabase error. The message is only read to tell a network failure; it is never kept. */
+export function cloudErrorCode(error: unknown): string {
+  const record = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {}
+  if (typeof record.code === 'string' && /^[A-Za-z0-9_]{1,24}$/.test(record.code)) return record.code
+  const message = typeof record.message === 'string' ? record.message : ''
+  return /failed to fetch|networkerror|load failed|network request failed/i.test(message) ? 'network' : 'unknown'
 }
 
 interface Outcome {
@@ -57,18 +71,18 @@ interface Outcome {
 }
 
 function rowsOf(result: Outcome): unknown[] {
-  if (result.error) throw new CloudError()
+  if (result.error) throw new CloudError(cloudErrorCode(result.error))
   const rows: unknown = result.data
   return Array.isArray(rows) ? (rows as unknown[]) : []
 }
 
 function check(result: Outcome): void {
-  if (result.error) throw new CloudError()
+  if (result.error) throw new CloudError(cloudErrorCode(result.error))
 }
 
 /** An update that matched no row did not save anything, so it counts as a failure. */
 function checkTouched(result: Outcome): void {
-  if (rowsOf(result).length === 0) throw new CloudError()
+  if (rowsOf(result).length === 0) throw new CloudError('no_row')
 }
 
 export function createCloudApi(client: SupabaseClient, userId: string): CloudApi {

@@ -1,9 +1,9 @@
 import { KEY_HEADER } from '../../shared/utils/llm'
 import { DISTINCT_ID_HEADER, SESSION_ID_HEADER } from '../../shared/utils/analytics-identity'
 import { readAnalyticsIdentity } from '../utils/analytics-events'
-import { handleTreeRequest, type TreeLogEntry } from '../utils/llm-handlers'
-import { logSkillPathRequest } from '../utils/posthog-logs'
+import { handleTreeRequest } from '../utils/llm-handlers'
 import { llmTreeDeps } from '../utils/llm-runtime'
+import { watchRequest } from '../utils/request-watch'
 
 export default defineEventHandler(async (event) => {
   const body: unknown = await readBody(event).catch(() => null)
@@ -16,23 +16,12 @@ export default defineEventHandler(async (event) => {
   })
 
   // The user and the failure's stage and reason, kept for the PostHog log line only.
+  // This route logs every answer; the other routes log only errors.
+  const watch = watchRequest({ route: '/api/tree', name: 'skill_path_generation', headers: getHeaders(event), always: true })
   const deps = llmTreeDeps()
-  let userId: string | undefined
-  let entry: TreeLogEntry | undefined
-  const { verifyToken, log } = deps
-  deps.verifyToken = async (token, signal) => {
-    const id = await verifyToken(token, signal)
-    if (typeof id === 'string' && id !== '') userId = id
-    return id
-  }
-  deps.log = (logEntry) => {
-    entry = logEntry
-    log?.(logEntry)
-  }
-
-  const result = await handleTreeRequest({ body, headerKey, authorization, analytics }, deps)
-  const errorCode = 'error' in result.body && typeof result.body.error === 'string' ? result.body.error : undefined
-  await logSkillPathRequest({ status: result.status, errorCode, entry, userId, analytics })
+  deps.verifyToken = watch.verifyToken(deps.verifyToken)
+  deps.log = watch.log(deps.log)
+  const result = await watch.run(() => handleTreeRequest({ body, headerKey, authorization, analytics }, deps))
   setResponseStatus(event, result.status)
   return result.body
 })

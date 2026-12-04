@@ -11,6 +11,7 @@ import { createAnthropicAdapter } from '../providers/anthropic'
 import { createOpenAIAdapter } from '../providers/openai'
 import type { Fetcher, ProviderAdapter } from '../providers/types'
 import { createRateLimiter, type RateLimiter } from '../rate-limiter'
+import { noteRequestFailure } from '../request-watch'
 import { loadPathForUser, verifyAccessToken } from '../supabase-server'
 import type { DrainDeps, FillDeps, VideosDeps } from './handlers'
 import type { PipelineDeps } from './pipeline'
@@ -143,6 +144,7 @@ export async function afterTreeSave(input: { pathId: string; tree: SkillTree }):
     await runtime.scheduler.fillWindow(window.map((entry) => fillJobFor(input.tree.hobby, entry, 'en')))
   } catch {
     console.error('[video]', { type: 'after_save_failed' })
+    noteRequestFailure('after_save_failed')
   }
 }
 

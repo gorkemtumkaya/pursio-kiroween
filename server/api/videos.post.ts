@@ -1,5 +1,6 @@
 import { handleVideosRequest } from '../utils/video/handlers'
 import { videosDeps } from '../utils/video/runtime'
+import { watchRequest } from '../utils/request-watch'
 
 export default defineEventHandler(async (event) => {
   const deps = videosDeps()
@@ -11,7 +12,10 @@ export default defineEventHandler(async (event) => {
   const body: unknown = await readBody(event).catch(() => null)
   const authorization = getHeader(event, 'authorization')
   const clientIp = getRequestIP(event, { xForwardedFor: true })
-  const result = await handleVideosRequest({ body, authorization, clientIp }, deps)
+  const watch = watchRequest({ route: '/api/videos', name: 'videos', headers: getHeaders(event) })
+  deps.verifyToken = watch.verifyToken(deps.verifyToken)
+  deps.log = watch.log(deps.log)
+  const result = await watch.run(() => handleVideosRequest({ body, authorization, clientIp }, deps))
   setResponseStatus(event, result.status)
   return result.body
 })
