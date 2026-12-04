@@ -6,6 +6,7 @@ import { currentAiObservabilityContext, type AiObservabilityContext } from '../.
 import { createAnthropicAdapter } from '../../server/utils/providers/anthropic'
 import { createOpenAIAdapter } from '../../server/utils/providers/openai'
 import type { AdapterResult, Fetcher, ProviderAdapter, StructuredOptions } from '../../server/utils/providers/types'
+import { createMemoryLimitStore, createSpendLimiter, type SpendCaller } from '../../server/utils/spend-limiter'
 
 const TOKEN = 'token-a'
 const AUTH = `Bearer ${TOKEN}`
@@ -63,9 +64,9 @@ function fakeDeps(overrides: Partial<IntakeDeps> & { answer?: () => AdapterResul
     maxTokens: { anthropic: 1200, openai: 2000 },
     openaiReasoningEffort: 'minimal',
     limiter: {
-      tryConsume(key) {
-        consumed.push(key)
-        return true
+      async tryConsume({ userId }) {
+        consumed.push(userId)
+        return null
       },
     },
     verifyToken: async token => (token === TOKEN ? 'user-a' : null),
@@ -255,7 +256,7 @@ describe('POST /api/intake: errors (Req 2.1 to 2.4, 2.14 to 2.16)', () => {
   })
 
   it('429 over the limit, with no model call', async () => {
-    const { deps, calls } = fakeDeps({ limiter: { tryConsume: () => false } })
+    const { deps, calls } = fakeDeps({ limiter: { tryConsume: async () => 'user' } })
     expect(await handleIntakeRequest(request(body), deps)).toEqual({ status: 429, body: { error: 'rate_limited' } })
     expect(calls).toHaveLength(0)
   })
@@ -315,10 +316,11 @@ describe('POST /api/intake: errors (Req 2.1 to 2.4, 2.14 to 2.16)', () => {
 
 describe('POST /api/intake: the 31st call in an hour is refused', () => {
   it('uses a limiter of 30 per user per hour, separate from the tree limiter', async () => {
-    const { createRateLimiter } = await import('../../server/utils/rate-limiter')
     let clock = 0
-    const intakeLimiter = createRateLimiter({ limit: 30, windowMs: 3_600_000, now: () => clock })
-    const treeLimiter = createRateLimiter({ limit: 10, windowMs: 3_600_000, now: () => clock })
+    // One store for both routes, as in production: the keys keep the two limits apart.
+    const store = createMemoryLimitStore(() => clock)
+    const intakeLimiter = createSpendLimiter(store, { name: 'intake', perUser: 30, perIp: 90, windowS: 3_600, dailyCap: 1500 })
+    const treeLimiter = createSpendLimiter(store, { name: 'tree', perUser: 10, perIp: 30, windowS: 3_600, dailyCap: 500 })
     const { deps } = fakeDeps({ limiter: intakeLimiter })
     const statuses: number[] = []
     for (let i = 0; i < 31; i++) {
@@ -328,7 +330,72 @@ describe('POST /api/intake: the 31st call in an hour is refused', () => {
     expect(statuses.slice(0, 30).every(status => status === 200)).toBe(true)
     expect(statuses[30]).toBe(429)
     // The tree limiter was never touched: it still allows its full 10.
-    expect(Array.from({ length: 10 }, () => treeLimiter.tryConsume('user-a')).every(Boolean)).toBe(true)
+    const treeCalls = await Promise.all(Array.from({ length: 10 }, () => treeLimiter.tryConsume({ userId: 'user-a', clientIp: undefined })))
+    expect(treeCalls.every(stopped => stopped === null)).toBe(true)
+  })
+})
+
+// Bug APP-SEC-01: the limits hold for a script that makes a new anonymous user for every call.
+describe('POST /api/intake: limits per address and for the whole app', () => {
+  const body = { hobby: 'guitar' }
+
+  it('gives the limiter the verified user and the client address, and marks a default-key call', async () => {
+    const callers: SpendCaller[] = []
+    const { deps } = fakeDeps({ limiter: { tryConsume: async (caller) => (callers.push(caller), null) } })
+    await handleIntakeRequest({ ...request(body), clientIp: '203.0.113.7' }, deps)
+    expect(callers).toEqual([{ userId: 'user-a', clientIp: '203.0.113.7', ownKey: false }])
+  })
+
+  it('counts a call with the learner\'s own key for the user only', async () => {
+    const callers: SpendCaller[] = []
+    const { deps } = fakeDeps({ limiter: { tryConsume: async (caller) => (callers.push(caller), null) } })
+    const own = request({ ...body, provider: 'openai' }, { headerKey: 'own-key-placeholder' })
+    expect((await handleIntakeRequest({ ...own, clientIp: '203.0.113.7' }, deps)).status).toBe(200)
+    expect(callers).toEqual([{ userId: 'user-a', clientIp: '203.0.113.7', ownKey: true }])
+  })
+
+  it('429 rate_limited at the address limit, with no model call', async () => {
+    const { deps, calls } = fakeDeps({ limiter: { tryConsume: async () => 'ip' } })
+    expect(await handleIntakeRequest(request(body), deps)).toEqual({ status: 429, body: { error: 'rate_limited' } })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('429 daily_limit at the daily cap, with no model call', async () => {
+    const { deps, calls } = fakeDeps({ limiter: { tryConsume: async () => 'global' } })
+    expect(await handleIntakeRequest(request(body), deps)).toEqual({ status: 429, body: { error: 'daily_limit' } })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('refuses the call when the limiter fails, with no model call', async () => {
+    const entries: unknown[] = []
+    const { deps, calls } = fakeDeps({
+      log: entry => entries.push(entry),
+      limiter: {
+        tryConsume: async () => {
+          throw new Error('limit_store_failed')
+        },
+      },
+    })
+    expect(await handleIntakeRequest(request(body), deps)).toEqual({ status: 502, body: { error: 'generation_failed' } })
+    expect(calls).toHaveLength(0)
+    expect(entries).toEqual([{ code: 'generation_failed', stage: 'limit_check', provider: 'anthropic', model: 'small-claude' }])
+  })
+
+  it('refuses the call when the limiter does not answer within the budget', async () => {
+    const { deps, calls } = fakeDeps({ deadlineMs: 10, now: () => performance.now(), limiter: { tryConsume: () => new Promise(() => {}) } })
+    expect(await handleIntakeRequest(request(body), deps)).toEqual({ status: 504, body: { error: 'timeout' } })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('a new user for every call from one address is stopped at 90 calls an hour', async () => {
+    const limiter = createSpendLimiter(createMemoryLimitStore(() => 0), { name: 'intake', perUser: 30, perIp: 90, windowS: 3_600, dailyCap: 1500 })
+    const statuses: number[] = []
+    for (let i = 0; i < 91; i++) {
+      const { deps } = fakeDeps({ limiter, verifyToken: async () => `user-${i}` })
+      statuses.push((await handleIntakeRequest({ ...request(body), clientIp: '203.0.113.7' }, deps)).status)
+    }
+    expect(statuses.slice(0, 90).every(status => status === 200)).toBe(true)
+    expect(statuses[90]).toBe(429)
   })
 })
 

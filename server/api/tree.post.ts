@@ -9,6 +9,7 @@ export default defineEventHandler(async (event) => {
   const body: unknown = await readBody(event).catch(() => null)
   const headerKey = getHeader(event, KEY_HEADER)
   const authorization = getHeader(event, 'authorization')
+  const clientIp = getRequestIP(event, { xForwardedFor: true })
   // Analytics only (spec: sample-path, Req 12.2, 12.5).
   const analytics = readAnalyticsIdentity({
     distinctId: getHeader(event, DISTINCT_ID_HEADER),
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
   const deps = llmTreeDeps()
   deps.verifyToken = watch.verifyToken(deps.verifyToken)
   deps.log = watch.log(deps.log)
-  const result = await watch.run(() => handleTreeRequest({ body, headerKey, authorization, analytics }, deps))
+  const result = await watch.run(() => handleTreeRequest({ body, headerKey, authorization, clientIp, analytics }, deps))
   setResponseStatus(event, result.status)
   return result.body
 })

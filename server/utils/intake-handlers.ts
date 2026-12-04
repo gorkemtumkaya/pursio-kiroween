@@ -10,9 +10,9 @@ import type { AnalyticsIdentity } from './analytics-events'
 import { toProviderSchema, type JsonSchema } from './generation-schema'
 import { ERROR_STATUS, withTimeout, type DefaultConfigInput, type HandlerResponse } from './llm-handlers'
 import type { AdapterResult, ProviderAdapter } from './providers/types'
-import type { RateLimiter } from './rate-limiter'
+import type { LimitScope, SpendLimiter } from './spend-limiter'
 
-export type IntakeStage = 'token_check' | 'prompt_load' | 'provider_call' | 'sanitize'
+export type IntakeStage = 'token_check' | 'limit_check' | 'prompt_load' | 'provider_call' | 'sanitize'
 
 /** One error log entry. Never the hobby, the Note or any text of the answer (Req 2.15). */
 export interface IntakeLogEntry {
@@ -32,8 +32,12 @@ export interface IntakeDeps {
   maxTokens: Record<Provider, number>
   /** Lowest reasoning effort of the OpenAI Small_Model; empty sends none. */
   openaiReasoningEffort: string
-  /** 30 per user per hour; its own instance, never the Tree_Route's (Req 2.3, 2.16). */
-  limiter: RateLimiter
+  /**
+   * 30 per user per hour, with a limit per client address and a daily cap for the whole app, in
+   * a store every server instance shares (bug APP-SEC-01). Its own keys, never the Tree_Route's
+   * (Req 2.3, 2.16). Throws when it cannot decide.
+   */
+  limiter: SpendLimiter
   verifyToken: (token: string, signal: AbortSignal) => Promise<string | null>
   /** One budget for the token check and the model call: 5000 at runtime (AS9). */
   deadlineMs: number
@@ -75,7 +79,7 @@ export function intakeLanguage(value: unknown): string {
 }
 
 export type IntakeConfig =
-  | { ok: true; config: ProviderConfig }
+  | { ok: true; config: ProviderConfig; source: 'user' | 'default' }
   | { ok: false; code: 'invalid_input' | 'no_key' }
 
 /**
@@ -93,14 +97,14 @@ export function resolveIntakeConfig(input: {
     if (!isProvider(input.bodyProvider)) return { ok: false, code: 'invalid_input' }
     const model = input.smallModels[input.bodyProvider].trim()
     if (model === '') return { ok: false, code: 'no_key' }
-    return { ok: true, config: { provider: input.bodyProvider, model, apiKey: userKey } }
+    return { ok: true, config: { provider: input.bodyProvider, model, apiKey: userKey }, source: 'user' }
   }
   const { provider } = input.defaults
   const apiKey = input.defaults.apiKey.trim()
   if (!isProvider(provider) || apiKey === '') return { ok: false, code: 'no_key' }
   const model = input.smallModels[provider].trim()
   if (model === '') return { ok: false, code: 'no_key' }
-  return { ok: true, config: { provider, model, apiKey } }
+  return { ok: true, config: { provider, model, apiKey }, source: 'default' }
 }
 
 function intakeError(code: ErrorCode): HandlerResponse<IntakeResponse> {
@@ -112,6 +116,8 @@ export async function handleIntakeRequest(
     body: unknown
     headerKey: string | undefined
     authorization: string | undefined
+    /** The client address as the host reports it; only the limiter uses it. */
+    clientIp?: string
     /** The browser's PostHog ids, for analytics only (spec: sample-path, Req 12.2). */
     analytics?: AnalyticsIdentity | null
   },
@@ -160,14 +166,28 @@ export async function handleIntakeRequest(
     smallModels: deps.smallModels,
   })
   if (!resolved.ok) return intakeError(resolved.code)
-  const { config } = resolved
+  const { config, source } = resolved
   const fail = (code: ErrorCode, stage: IntakeStage): HandlerResponse<IntakeResponse> => {
     deps.log?.({ code, stage, provider: config.provider, model: config.model })
     return intakeError(code)
   }
 
-  // 4. Its own hourly limit; the Tree_Route's limiter is never touched (Req 2.3, 2.16).
-  if (!deps.limiter.tryConsume(userId)) return fail('rate_limited', 'provider_call')
+  // 4. Its own limits; the Tree_Route's are never touched (Req 2.3, 2.16). Every call counts for
+  // the user; a call with the default key also counts for the client address and the whole app
+  // (bug APP-SEC-01). The check runs within the shared budget. An undecided check stops the
+  // call, so the limits cannot be skipped.
+  // undefined marks a timeout; null is a counted call.
+  let stopped: LimitScope | null | undefined
+  try {
+    stopped = await withTimeout<LimitScope | null | undefined>(remaining(), undefined, (signal) =>
+      deps.limiter.tryConsume({ userId, clientIp: input.clientIp, ownKey: source === 'user' }, signal),
+    )
+  } catch {
+    return fail('generation_failed', 'limit_check')
+  }
+  if (stopped === undefined) return fail('timeout', 'limit_check')
+  if (stopped === 'global') return fail('daily_limit', 'provider_call')
+  if (stopped !== null) return fail('rate_limited', 'provider_call')
 
   // 5. Prompt.
   let systemPrompt: string

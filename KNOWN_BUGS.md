@@ -15,13 +15,21 @@ None open.
 | ID | Severity | Where | What | Suggested fix |
 |---|---|---|---|---|
 | APP-FRESH-08 | Medium | [server/utils/fresh/check.ts](server/utils/fresh/check.ts) (`sources.length === 0` → `storeAll([], [])`), [schedule.ts](server/utils/fresh/schedule.ts) `isDue` | A check with no Channel_Sources counts as a success, so the hobby is not checked again for 24 h even when sources appear minutes later. Seen 2026-11-17: coffee brewing checked at 20:30 with 0 sources, 2 sources added afterwards, never read. | Don't record a success (or use a short retry, e.g. 1 h) when the key had no sources. Needs a spec change (Req 4.13, 3.5). |
-| APP-SEC-01 | Medium | [server/utils/rate-limiter.ts](server/utils/rate-limiter.ts), used by [server/utils/llm-runtime.ts](server/utils/llm-runtime.ts), video and fresh runtimes | Limits are kept in memory per serverless instance, and keyed by user id. Anonymous accounts are free to create, so a script can spread tree generations over new sessions and over Vercel instances and spend the default LLM key beyond 10 per user per hour. The only brake is Supabase's anonymous sign-in limit per IP (documented in `supabase/README.md`). | Move the limit to Postgres (a counter table or function shared by all instances), and add a global daily cap on default-key calls. |
+| APP-SEC-02 | Low | [server/utils/llm-handlers.ts](server/utils/llm-handlers.ts) (step 7, `classifyGoal`) | A build request with a `goal` makes one goal classifier call with the default key, and no limit counts it. On a cache hit (a plain profile, and the hobby is cached on that instance) the whole request is uncounted, so one session can repeat it without end. Each call is small (at most 64 output tokens), and each request also saves the path again. Found 2026-12-04 while fixing APP-SEC-01. | Count the classifier call in the shared limiter under its own key, or skip it on a cache hit. |
 
 ## Accepted risks
 
 None yet.
 
 ## Fixed
+
+### APP-SEC-01 · Medium · Limits on default-key calls were per server instance and per user only
+- **Introduced:** 44039d6 (2026-11-08), shipped in v0.2.0
+- **Fixed in:** pending. It takes effect only after the migration `20261204000000_rate_limits.sql` is applied and the code is deployed
+- **Impact while it existed:** none for users. A script could make a new anonymous user for every build and spread requests over Vercel instances, and so spend the default LLM key beyond 10 builds per user per hour. The only brake was Supabase's limit of 30 anonymous sign-ins per IP per hour. Whether anyone did this was not checked
+- **Data / analytics impact:** none
+- **Fix:** path builds and intake calls with the default key are counted in Postgres, shared by all instances, for the user, the client address and all users together (a daily cap). Details: `.kiro/changes/2026-12-04-shared-rate-limits.md`, G1
+- **Tests:** [tests/unit/spend-limiter.test.ts](tests/unit/spend-limiter.test.ts), [tests/unit/tree-route.test.ts](tests/unit/tree-route.test.ts), [tests/unit/path-intake-route.test.ts](tests/unit/path-intake-route.test.ts), [tests/unit/rate-limits-db.test.ts](tests/unit/rate-limits-db.test.ts)
 
 ### APP-FRESH-06 · Medium · One hobby filled the top of the Best section on Fresh
 - **Introduced:** 48cbf1a (2026-11-15), shipped in v0.4.0

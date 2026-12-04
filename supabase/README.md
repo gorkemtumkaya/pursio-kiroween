@@ -22,6 +22,7 @@ Apply the files in `supabase/migrations/` in file-name order:
 13. `20261121000000_path_profile.sql`: `paths.profile` (the Learner_Profile a path was built for, or null) and an 8-argument `save_generated_path` whose last argument, `p_profile`, defaults to null. A 7-argument call still resolves, so it can be applied before the deploy.
 14. `20261121000100_paddle_billing.sql`: the Paddle mirror. Tables `customers`, `subscriptions` and `transactions`, and the functions `paddle_upsert_customer`, `paddle_upsert_subscription` and `paddle_upsert_transaction`. Each upsert is keyed on the Paddle id and only moves a row forward, so redelivered and out-of-order webhooks are safe. Row Level Security is on with no policy, and only `service_role` can execute the functions, so only the server writes here (`POST /api/paddle/webhook`). Until it is applied, every webhook delivery answers 500 and Paddle keeps retrying it.
 15. `20261121000200_founding_members.sql`: the `founding_members` table (one row per completed founding purchase, `refunded_at` set by a refund or chargeback) and the function `paddle_record_founding_member`, executable by `service_role` only. Row Level Security is on with no policy. Apply it before deploying the code that reads it: without the table, `GET /api/billing/status` answers 502 for every account, the Settings subscription row shows an error, and founding purchases are not fulfilled (Paddle keeps retrying their webhook).
+16. `20261204000000_rate_limits.sql`: the shared limits on calls that spend the default LLM key (bug APP-SEC-01). The table `rate_limit_hits` (one row per counted call and key; a key holds a user id or a client address), the function `rate_limit_consume`, executable by `service_role` only, and the hourly pg_cron job `rate-limit-cleanup`, which deletes rows older than 25 hours. Row Level Security is on with no policy. Apply it before deploying the code that calls it: without the function, every path build and intake call with the default key is refused (`POST /api/tree` answers 502).
 
 Either run `supabase db push` with the Supabase CLI linked to the project, or paste each file into the dashboard SQL editor and run them in that order.
 
@@ -45,7 +46,7 @@ The same holds for `20261121000000_path_profile.sql`: apply it before deploying 
 
 Notes:
 
-- The anonymous sign-in limit is the only brake on scripts that create many anonymous users to use the default LLM key, because tree generation is limited per user. Lower it if you see abuse.
+- The anonymous sign-in limit is no longer the only brake on scripts that create many anonymous users to use the default LLM key. Path builds and intake calls with the default key are also limited per client address (30 builds and 90 intake calls an hour) and for all users together (`NUXT_LLM_TREE_DAILY_CAP` and `NUXT_LLM_INTAKE_DAILY_CAP`, section 3). Still lower the sign-in limit if you see abuse.
 - In the Google Cloud console, add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI of the OAuth client.
 - The built-in Supabase mailer sends **2 emails per hour**, and only to addresses of the project's team members. Email save and login will not work for other people until custom SMTP is set up under Authentication → Emails → SMTP Settings ([Supabase docs](https://supabase.com/docs/guides/auth/auth-smtp)). Google sign-in is not affected.
 
@@ -57,7 +58,9 @@ Set these keys in your local environment file and in the hosting environment. Na
 | --- | --- |
 | `NUXT_PUBLIC_SUPABASE_URL` | Browser and server |
 | `NUXT_PUBLIC_SUPABASE_ANON_KEY` | Browser and server |
-| `NUXT_SUPABASE_SERVICE_ROLE_KEY` | Server only, by `DELETE /api/account`, `POST /api/waitlist` and the Paddle billing routes |
+| `NUXT_SUPABASE_SERVICE_ROLE_KEY` | Server only, by `DELETE /api/account`, `POST /api/waitlist`, the Paddle billing routes, and the shared limits of `POST /api/tree` and `POST /api/intake`. Without it those limits are counted per server instance |
+| `NUXT_LLM_TREE_DAILY_CAP` | Server only, optional. Path builds with the default LLM key by all users together in 24 hours. Default `500`; `0` refuses all |
+| `NUXT_LLM_INTAKE_DAILY_CAP` | Server only, optional. Intake calls with the default LLM key by all users together in 24 hours. Default `1500`; `0` refuses all |
 
 ### Video drain job
 

@@ -53,6 +53,7 @@ export function errorCodeFrom(data: unknown): ErrorCode {
 const MESSAGES: Record<ErrorCode, string> = {
   not_a_hobby: "That doesn't look like a hobby yet. Try something you can practice, like bouldering or guitar.",
   rate_limited: "You've built a lot of trees this hour. Try again later, or add your own API key in Settings.",
+  daily_limit: "We've reached today's limit for building trees. Try again later, or add your own API key in Settings.",
   timeout: 'Building your tree took too long. Please try again.',
   generation_failed: "We couldn't build a tree for that just now. Please try again.",
   provider_auth: "The AI service isn't available right now. Try again later, or add your own API key in Settings.",

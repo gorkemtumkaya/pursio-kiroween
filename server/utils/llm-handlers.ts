@@ -11,7 +11,7 @@ import type { AnalyticsIdentity } from './analytics-events'
 import { classifyGoal } from './goal-classifier'
 import { generateSkillTree, type GenerationResult } from './generator'
 import type { ProviderAdapter } from './providers/types'
-import type { RateLimiter } from './rate-limiter'
+import type { LimitScope, SpendLimiter } from './spend-limiter'
 import { cacheKey, type TreeCache } from './tree-cache'
 
 /** Longest accepted Goal after trim. */
@@ -32,6 +32,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   invalid_input: 400,
   not_a_hobby: 422,
   rate_limited: 429,
+  daily_limit: 429,
   timeout: 504,
   generation_failed: 502,
   provider_auth: 502,
@@ -127,7 +128,11 @@ export interface TreeDeps {
   systemPrompt: () => Promise<string>
   defaults: DefaultConfigInput
   cache: TreeCache
-  limiter: RateLimiter
+  /**
+   * Counts a Billable_Generation for the user, the client address and the whole app, in a store
+   * every server instance shares (bug APP-SEC-01). Throws when it cannot decide.
+   */
+  limiter: SpendLimiter
   /** Generation limit (Req 8.1). */
   timeoutMs: number
   /** The user id of a valid Access_Token, else null (spec: accounts-cloud-save, Req 9.1). */
@@ -142,7 +147,7 @@ export interface TreeDeps {
   hobbyLimitBlocks: (input: { token: string; userId: string; hobby: string }, signal: AbortSignal) => Promise<boolean>
   /** 5_000 at runtime (spec: accounts-cloud-save, Req 9.2). */
   verifyTimeoutMs: number
-  /** Time limit of the hobby limit check. */
+  /** Time limit of the hobby limit check, and of the limiter. */
   limitTimeoutMs: number
   /** 10_000 at runtime (spec: accounts-cloud-save, Req 9.10). */
   saveTimeoutMs: number
@@ -169,6 +174,8 @@ export async function handleTreeRequest(
     body: unknown
     headerKey: string | undefined
     authorization: string | undefined
+    /** The client address as the host reports it; only the limiter uses it. */
+    clientIp?: string
     /** The browser's PostHog ids, for analytics only (spec: sample-path, Req 12.2). */
     analytics?: AnalyticsIdentity | null
   },
@@ -262,8 +269,25 @@ export async function handleTreeRequest(
     tree = cached.tree
     model = cached.model
   } else {
-    // 4. Billable_Generation: Default_Config only, counted per user (Req 7.2, 7.3).
-    if (source === 'default' && !deps.limiter.tryConsume(userId)) return fail('rate_limited', 'provider_call', 'rate_limited')
+    // 4. Billable_Generation: Default_Config only, counted for the user, the client address and
+    // the whole app (Req 7.2, 7.3; bug APP-SEC-01). An undecided check (the store failed or
+    // timed out) stops the build too, so the limits cannot be skipped.
+    if (source === 'default') {
+      // undefined marks an undecided check; null is a counted call.
+      let stopped: LimitScope | null | undefined
+      let spendReason = 'spend_limit_timeout'
+      try {
+        stopped = await withTimeout<LimitScope | null | undefined>(deps.limitTimeoutMs, undefined, (signal) =>
+          deps.limiter.tryConsume({ userId, clientIp: input.clientIp }, signal),
+        )
+      } catch {
+        stopped = undefined
+        spendReason = 'spend_limit_error'
+      }
+      if (stopped === undefined) return fail('generation_failed', 'limit_check', spendReason)
+      if (stopped === 'global') return fail('daily_limit', 'provider_call', 'daily_limit')
+      if (stopped !== null) return fail('rate_limited', 'provider_call', stopped === 'ip' ? 'rate_limited_ip' : 'rate_limited')
+    }
 
     // 5. Generator under the abort (Req 8.1).
     let systemPrompt: string

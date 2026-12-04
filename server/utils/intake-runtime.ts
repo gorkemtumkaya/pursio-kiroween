@@ -4,13 +4,11 @@ import type { IntakeDeps, IntakeLogEntry } from './intake-handlers'
 import { createAnthropicAdapter } from './providers/anthropic'
 import { createOpenAIAdapter } from './providers/openai'
 import type { Fetcher, ProviderAdapter } from './providers/types'
-import { createRateLimiter } from './rate-limiter'
+import { intakeSpendLimiter } from './spend-runtime'
 import { verifyAccessToken } from './supabase-server'
 
 /** One budget for the token check and the model call (AS9). */
 const INTAKE_DEADLINE_MS = 5_000
-/** Intake calls per user per hour (decision 23). */
-const INTAKE_LIMIT = 30
 /** Output limits (decision 37): labels in other languages use more tokens. */
 const INTAKE_MAX_TOKENS: Record<Provider, number> = { anthropic: 1200, openai: 2000 }
 
@@ -20,9 +18,6 @@ const adapters: Record<Provider, ProviderAdapter> = {
   anthropic: createAnthropicAdapter(fetcher),
   openai: createOpenAIAdapter(fetcher),
 }
-
-/** Its own instance: intake never uses the Tree_Route's hourly limit (Req 2.16). */
-const intakeLimiter = createRateLimiter({ limit: INTAKE_LIMIT, windowMs: 3_600_000, now: Date.now })
 
 let promptPromise: Promise<string> | undefined
 
@@ -64,7 +59,8 @@ export function intakeDeps(): IntakeDeps {
     },
     maxTokens: INTAKE_MAX_TOKENS,
     openaiReasoningEffort: stringConfig(config.llmIntakeReasoningEffortOpenai),
-    limiter: intakeLimiter,
+    // Its own keys: intake never uses up the Tree_Route's limits (Req 2.16; decision 23).
+    limiter: intakeSpendLimiter(),
     verifyToken: verifyAccessToken,
     deadlineMs: INTAKE_DEADLINE_MS,
     now: () => performance.now(),

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.4] - 2026-12-04
+
+### Fixed
+- The limit on free path builds now holds against scripts: builds are also counted per network (30 an hour), and Pursio has a daily limit for all free builds together. If the daily limit is reached, the page says so; building with your own API key still works.
+
 ## [0.13.3] - 2026-12-01
 
 ### Changed

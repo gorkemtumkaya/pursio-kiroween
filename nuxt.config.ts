@@ -80,6 +80,10 @@ export default defineNuxtConfig({
     llmIntakeModelOpenai: 'gpt-5-mini',
     // Lowest reasoning effort of the OpenAI intake model; used only with a learner's own key.
     llmIntakeReasoningEffortOpenai: 'minimal',
+    // Calls with the default key by all users together in 24 hours (bug APP-SEC-01):
+    // NUXT_LLM_TREE_DAILY_CAP for path builds, NUXT_LLM_INTAKE_DAILY_CAP for intake. 0 refuses all.
+    llmTreeDailyCap: 500,
+    llmIntakeDailyCap: 1500,
     // Read by server/utils/account-runtime.ts (DELETE /api/account) and
     // server/utils/video/runtime.ts (video pipeline tables).
     supabaseServiceRoleKey: '',

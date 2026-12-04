@@ -10,6 +10,7 @@ import { loadSkillTree } from '../../shared/utils/skill-tree-load'
 import type { DefaultConfigInput, TreeDeps, TreeLogEntry } from '../../server/utils/llm-handlers'
 import type { AdapterResult, ProviderAdapter } from '../../server/utils/providers/types'
 import type { RateLimiter } from '../../server/utils/rate-limiter'
+import type { SpendLimiter } from '../../server/utils/spend-limiter'
 import { createTreeCache, type TreeCache } from '../../server/utils/tree-cache'
 
 export const DEFAULTS: DefaultConfigInput = {
@@ -93,8 +94,10 @@ export interface TreeCalls {
   limit: { userId: string; hobby: string }[]
   cacheGet: string[]
   cacheSet: string[]
-  /** Keys given to `tryConsume`. */
+  /** User ids given to the limiter. */
   consume: string[]
+  /** Client addresses given to the limiter, one per entry of `consume`. */
+  consumeIp: (string | undefined)[]
   adapter: AdapterCall[]
   save: SaveCall[]
   log: TreeLogEntry[]
@@ -112,8 +115,10 @@ export interface FakeTreeOptions {
   savePath?: TreeDeps['savePath']
   /** What every adapter answers. Default: the sample tree. */
   adapterResult?: (hobby: string, config: ProviderConfig) => AdapterResult | Promise<AdapterResult>
-  /** Wrapped by the spy. Default: always allows. */
+  /** A limit per user id, wrapped by the spy: a refused key answers `user`. Default: always allows. */
   limiter?: RateLimiter
+  /** Replaces `limiter` with a full limiter (user, address and daily cap), wrapped by the spy. */
+  spendLimiter?: SpendLimiter
   /** Wrapped by the spy. Default: a real Tree_Cache. */
   cache?: TreeCache
   defaults?: DefaultConfigInput
@@ -137,13 +142,17 @@ export function fakeTreeDeps(options: FakeTreeOptions = {}): FakeTree {
     cacheGet: [],
     cacheSet: [],
     consume: [],
+    consumeIp: [],
     adapter: [],
     save: [],
     log: [],
   }
   const users = options.users ?? { [TOKEN]: USER_ID }
   const innerCache = options.cache ?? createTreeCache()
-  const innerLimiter: RateLimiter = options.limiter ?? { tryConsume: () => true }
+  const userLimiter: RateLimiter = options.limiter ?? { tryConsume: () => true }
+  const innerLimiter: SpendLimiter = options.spendLimiter ?? {
+    tryConsume: async ({ userId }) => (userLimiter.tryConsume(userId) ? null : 'user'),
+  }
   const defaultTree = options.adapterResult ? undefined : sampleTree()
   const adapterResult = options.adapterResult ?? (() => treeOutput(defaultTree))
   const verifyInner: TreeDeps['verifyToken'] =
@@ -184,10 +193,11 @@ export function fakeTreeDeps(options: FakeTreeOptions = {}): FakeTree {
       },
     },
     limiter: {
-      tryConsume(key) {
+      tryConsume(caller, signal) {
         calls.order.push('limiter')
-        calls.consume.push(key)
-        return innerLimiter.tryConsume(key)
+        calls.consume.push(caller.userId)
+        calls.consumeIp.push(caller.clientIp)
+        return innerLimiter.tryConsume(caller, signal)
       },
     },
     timeoutMs: options.timeoutMs ?? 1_000,

@@ -10,6 +10,7 @@ export const ERROR_CODES = [
   'invalid_input',
   'not_a_hobby',
   'rate_limited',
+  'daily_limit',
   'timeout',
   'generation_failed',
   'provider_auth',

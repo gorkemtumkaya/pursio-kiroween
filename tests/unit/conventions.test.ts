@@ -365,7 +365,7 @@ describe('package.json dependencies (Req 14.1, 14.2)', () => {
 })
 
 describe('service role key location (spec: accounts-cloud-save, Req 1.5, 9.13)', () => {
-  it('is named only in nuxt.config.ts and four server runtime files (account, billing, video, waitlist)', () => {
+  it('is named only in nuxt.config.ts and five server runtime files (account, billing, spend limits, video, waitlist)', () => {
     const KEY_NAME = ['supabase', 'ServiceRoleKey'].join('')
     const scanned = ['app', 'server', 'shared'].flatMap((dir) => listFiles(join(ROOT, dir)))
     const hits = scanned
@@ -374,9 +374,11 @@ describe('service role key location (spec: accounts-cloud-save, Req 1.5, 9.13)',
       .map((path) => relative(ROOT, path))
     // waitlist-runtime.ts was added with the landing page's waitlist (spec: landing-page).
     // billing-runtime.ts writes the Paddle mirror (paddle-billing migration).
+    // spend-runtime.ts counts default-key calls in the shared rate limit table (bug APP-SEC-01).
     expect(hits.sort()).toEqual([
       'server/utils/account-runtime.ts',
       'server/utils/billing-runtime.ts',
+      'server/utils/spend-runtime.ts',
       'server/utils/video/runtime.ts',
       'server/utils/waitlist-runtime.ts',
     ])

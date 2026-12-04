@@ -11,6 +11,8 @@ export type ErrorCode =
   | 'invalid_input'
   | 'not_a_hobby'
   | 'rate_limited'
+  /** The whole app reached its daily number of calls with the default key (429). */
+  | 'daily_limit'
   | 'timeout'
   | 'generation_failed'
   | 'provider_auth'

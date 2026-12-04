@@ -6,6 +6,7 @@ import { currentAiObservabilityContext, type AiObservabilityContext } from '../.
 import type { AnalyticsIdentity } from '../../server/utils/analytics-events'
 import type { StartLevel } from '../../shared/types/llm'
 import { createRateLimiter } from '../../server/utils/rate-limiter'
+import { createMemoryLimitStore, createSpendLimiter, type SpendLimiter } from '../../server/utils/spend-limiter'
 import { cacheKey } from '../../server/utils/tree-cache'
 import {
   DEFAULTS,
@@ -204,6 +205,103 @@ describe('handleTreeRequest rate limit', () => {
   })
 })
 
+// Bug APP-SEC-01: the limits hold for a script that makes a new anonymous user for every build,
+// and for requests that land on different server instances.
+describe('handleTreeRequest limits per address and for the whole app', () => {
+  const IP = '203.0.113.7'
+  const LIMITS = { name: 'tree', perUser: 10, perIp: 30, windowS: 3_600, dailyCap: 500 }
+
+  function from(hobby: string, token: string, clientIp = IP) {
+    return { ...request(hobby, token), clientIp }
+  }
+
+  /** `count` users, each with its own token. */
+  function users(count: number): Record<string, string> {
+    return Object.fromEntries(Array.from({ length: count }, (_, i) => [`token-${i}`, `user-${i}`]))
+  }
+
+  it('gives the limiter the verified user and the client address', async () => {
+    const fake = fakeTreeDeps()
+    await handleTreeRequest(from('guitar', TOKEN), fake.deps)
+    expect(fake.calls.consume).toEqual([USER_ID])
+    expect(fake.calls.consumeIp).toEqual([IP])
+  })
+
+  it('stops the 31st build in an hour from one address, when every build has a new user', async () => {
+    const spendLimiter = createSpendLimiter(createMemoryLimitStore(() => 1_000), LIMITS)
+    const fake = fakeTreeDeps({ users: users(32), spendLimiter })
+    for (let i = 0; i < 30; i++) {
+      expect((await handleTreeRequest(from(`hobby ${i}`, `token-${i}`), fake.deps)).status).toBe(200)
+    }
+
+    const next = await handleTreeRequest(from('hobby 30', 'token-30'), fake.deps)
+    expect(next).toEqual({ status: 429, body: { error: 'rate_limited' } })
+    expect(fake.calls.adapter).toHaveLength(30)
+    expect(fake.calls.log.at(-1)).toMatchObject({ code: 'rate_limited', reason: 'rate_limited_ip' })
+
+    // Another address is not affected.
+    expect((await handleTreeRequest(from('hobby 31', 'token-31', '198.51.100.9'), fake.deps)).status).toBe(200)
+  })
+
+  it('counts builds that land on two server instances together', async () => {
+    const store = createMemoryLimitStore(() => 1_000)
+    const instances = [0, 1].map(() => fakeTreeDeps({ spendLimiter: createSpendLimiter(store, LIMITS) }))
+    const statuses: number[] = []
+    for (let i = 0; i < 11; i++) {
+      const fake = instances[i % 2]
+      if (fake) statuses.push((await handleTreeRequest(from(`hobby ${i}`, TOKEN), fake.deps)).status)
+    }
+    expect(statuses).toEqual([...Array<number>(10).fill(200), 429])
+  })
+
+  it('answers 429 daily_limit at the daily cap, for any user and address, with no model call', async () => {
+    const spendLimiter = createSpendLimiter(createMemoryLimitStore(() => 1_000), { ...LIMITS, dailyCap: 3 })
+    const fake = fakeTreeDeps({ users: users(4), spendLimiter })
+    for (let i = 0; i < 3; i++) {
+      expect((await handleTreeRequest(from(`hobby ${i}`, `token-${i}`, `198.51.100.${i}`), fake.deps)).status).toBe(200)
+    }
+
+    const next = await handleTreeRequest(from('hobby 3', 'token-3', '198.51.100.3'), fake.deps)
+    expect(next).toEqual({ status: 429, body: { error: 'daily_limit' } })
+    expect(fake.calls.adapter).toHaveLength(3)
+    expect(fake.calls.save).toHaveLength(3)
+    expect(fake.calls.log.at(-1)).toMatchObject({ code: 'daily_limit', stage: 'provider_call', reason: 'daily_limit' })
+  })
+
+  it('at the daily cap, still builds with the learner\'s own key and still serves a cached tree', async () => {
+    const spendLimiter = createSpendLimiter(createMemoryLimitStore(() => 1_000), { ...LIMITS, dailyCap: 1 })
+    const fake = fakeTreeDeps({ spendLimiter })
+    expect((await handleTreeRequest(from('guitar', TOKEN), fake.deps)).status).toBe(200)
+    expect((await handleTreeRequest(from('piano', TOKEN), fake.deps)).status).toBe(429)
+
+    expect((await handleTreeRequest({ ...ownKeyRequest('piano'), clientIp: IP }, fake.deps)).status).toBe(200)
+    expect((await handleTreeRequest(from('guitar', TOKEN), fake.deps)).status).toBe(200)
+    expect(fake.calls.consume).toHaveLength(2)
+  })
+
+  it('refuses the build when the limiter fails, with no model call', async () => {
+    const spendLimiter: SpendLimiter = {
+      tryConsume: async () => {
+        throw new Error('limit_store_failed')
+      },
+    }
+    const fake = fakeTreeDeps({ spendLimiter })
+    const response = await handleTreeRequest(from('guitar', TOKEN), fake.deps)
+    expect(response).toEqual({ status: 502, body: { error: 'generation_failed' } })
+    expect(fake.calls.adapter).toEqual([])
+    expect(fake.calls.save).toEqual([])
+    expect(fake.calls.log.at(-1)).toMatchObject({ code: 'generation_failed', stage: 'limit_check', reason: 'spend_limit_error' })
+  })
+
+  it('refuses the build when the limiter does not answer in time', async () => {
+    const fake = fakeTreeDeps({ spendLimiter: { tryConsume: () => never() }, limitTimeoutMs: SHORT_MS })
+    const response = await handleTreeRequest(from('guitar', TOKEN), fake.deps)
+    expect(response).toEqual({ status: 502, body: { error: 'generation_failed' } })
+    expect(fake.calls.adapter).toEqual([])
+    expect(fake.calls.log.at(-1)).toMatchObject({ code: 'generation_failed', stage: 'limit_check', reason: 'spend_limit_timeout' })
+  })
+})
+
 describe('handleTreeRequest save_failed', () => {
   it('answers 502 save_failed when the save throws, and keeps the tree cached', async () => {
     const fake = fakeTreeDeps({
@@ -354,6 +452,7 @@ describe('ERROR_STATUS', () => {
       invalid_input: 400,
       not_a_hobby: 422,
       rate_limited: 429,
+      daily_limit: 429,
       timeout: 504,
       generation_failed: 502,
       provider_auth: 502,

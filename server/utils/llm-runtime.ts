@@ -3,7 +3,7 @@ import type { DefaultConfigInput, TestDeps, TreeDeps, TreeLogEntry } from './llm
 import { createAnthropicAdapter } from './providers/anthropic'
 import { createOpenAIAdapter } from './providers/openai'
 import type { Fetcher, ProviderAdapter } from './providers/types'
-import { createRateLimiter } from './rate-limiter'
+import { treeSpendLimiter } from './spend-runtime'
 import { hobbyLimitBlocks } from '../../shared/utils/hobby-limit'
 import { paidAccessForToken } from './billing-runtime'
 import { listHobbiesForUser, savePathForUser, verifyAccessToken } from './supabase-server'
@@ -39,7 +39,6 @@ const llmAdapters: Record<Provider, ProviderAdapter> = {
 }
 
 const llmTreeCache = createTreeCache(200)
-const llmRateLimiter = createRateLimiter({ limit: 10, windowMs: 3_600_000, now: Date.now })
 
 let promptPromise: Promise<string> | undefined
 
@@ -93,7 +92,7 @@ export function llmTreeDeps(): TreeDeps {
     systemPrompt: loadSystemPrompt,
     defaults: llmDefaultConfig(),
     cache: llmTreeCache,
-    limiter: llmRateLimiter,
+    limiter: treeSpendLimiter(),
     timeoutMs: TREE_TIMEOUT_MS,
     verifyToken: verifyAccessToken,
     savePath: savePathForUser,
