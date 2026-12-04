@@ -75,7 +75,7 @@ const activity = useActivity(props.demo, () => props.activityTimes)
 const viewport = useViewportClass()
 const { status, layout } = usePathLayout(tree, viewport)
 
-/** Wick takes the theme's colors and the hobby's outfit (off-list `mascot.set` falls back to explorer). */
+/** Wick takes the theme's colors and the hobby's outfit (off-list `mascot.set` gives no outfit). */
 const { theme } = useTheme()
 const outfit = toWickOutfit(tree.mascot.set)
 

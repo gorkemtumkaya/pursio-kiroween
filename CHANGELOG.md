@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.5] - 2026-12-04
+
+### Changed
+- Wick no longer wears an outfit that does not match your hobby. For a new path in a hobby that has no outfit of its own, such as chess or piano, Wick appears as it is, where it used to put on the explorer hat or the nearest outfit.
+
 ## [0.13.4] - 2026-12-04
 
 ### Fixed

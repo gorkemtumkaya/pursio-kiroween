@@ -36,7 +36,7 @@ Terms from earlier specs keep their meaning: Skill_Tree, Node, Main_Node, Sectio
 - **Start_Level**: the existing level of a path, `new`, `some` or `serious`, stored in `paths.level`.
 - **Option**: `{ id, label }`. A **Goal_Option** is `{ id, label, finishLine }`.
 - **Intake_Profile**: what the Intake_Endpoint returns: `level`, `goal` (one of the `goalOptions`, or null), `avoid`, `taste`, `goalOptions`, `knownOptions`, `tasteOptions` and `mascotSet`.
-- **Mascot_Set**: one of the outfit values the generator may already return in `mascot.set`. The default outfit is `explorer`.
+- **Mascot_Set**: one of the outfit values the generator may already return in `mascot.set`. The value `none` means that no outfit fits the hobby, and it is the default: Wick is drawn without an outfit.
 - **Sanitizer**: the function that turns a model answer into a valid Intake_Profile or a failure (Requirement 2, criterion 8).
 - **Detected_Field**: one of `level`, `goal`, `avoid`, `taste` that is filled in the Intake_Profile: a level that is not null, a goal that is not null, or a list with at least 1 entry.
 - **Chip**: the removable label of one Detected_Field in the Panel.

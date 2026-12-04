@@ -135,7 +135,7 @@ export function sampleCounts(sample: SamplePath): { skills: number; sections: nu
 
 `sampleToTree`:
 
-- `hobby` → `hobby`; `mascot` → `mascot.set` (an unknown value falls back to `explorer` in `toWickOutfit`, as for generated trees);
+- `hobby` → `hobby`; `mascot` → `mascot.set` (an unknown value gives no outfit in `toWickOutfit`, as for generated trees);
 - each section: `name` → `title`, `level` kept;
 - each skill: `desc` → `description`, `optional: false`, `milestone` kept, `quests` kept, `prerequisites`: the id of the skill before it in file order, across sections, and none for the first.
 

@@ -165,7 +165,7 @@ Limits are exported constants: `LABEL_MAX = 40`, `FINISH_LINE_MAX = 60`, `ENTRY_
 4. Fewer than 2 `goalOptions` left: failure `too_few_goals`.
 5. `goal`: when `raw.goal` is an object whose `id` equals a surviving Goal_Option's id, that Goal_Option (so the Chip and the option always agree); else null.
 6. `avoid` and `taste`: not an array reads as empty. Keep strings, trim, drop empty ones, cut to 40, drop repeats without regard to case, cut to 5.
-7. `mascotSet`: a member of `MASCOT_SETS`, else `DEFAULT_MASCOT_SET` (`explorer`).
+7. `mascotSet`: a member of `MASCOT_SETS`, else `DEFAULT_MASCOT_SET` (`none`, no outfit).
 8. With `noteEmpty`: `level` and `goal` become null, `avoid` and `taste` empty (AS10).
 
 Unknown keys are ignored. The function reads only own properties, catches nothing because it throws nothing, and returns new objects. Sanitizing a result again returns an equal value.
@@ -335,7 +335,7 @@ Content, in short:
 - No option may match an entry of `avoid` (Req 2.11).
 - ids: short kebab-case, unique per list.
 - Language: every label, finish line, avoid and taste entry in the language of `language` (Req 2.12).
-- `mascotSet`: the closest of the listed values, `explorer` when none fits.
+- `mascotSet`: the listed outfit that clearly fits the hobby, `none` when none does.
 
 ### Tree_Route changes (`handleTreeRequest`)
 

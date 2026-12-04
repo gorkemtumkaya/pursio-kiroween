@@ -14,7 +14,7 @@ Beginner and intermediate hobbyists who want to get better or feel stuck, and se
 - Completing a skill plays an unlock moment (+XP, next skill unlocked).
 
 ## Mascot: Wick
-A small lantern spirit that lights the next step on your path. One base character with three slots (head, hand, side). The AI picks an accessory set from a fixed library based on the hobby (bouldering, photography, cooking, guitar, gardening, reading, explorer as fallback). Moods: idle, cheering, thinking (loading), sleepy (streak lost).
+A small lantern spirit that lights the next step on your path. One base character with three slots (head, hand, side). The AI picks an accessory set from a fixed library based on the hobby (bouldering, photography, cooking, guitar, gardening, reading, explorer). When no set fits the hobby, Wick wears none. Moods: idle, cheering, thinking (loading), sleepy (streak lost).
 
 ## Themes
 All visuals come from design tokens (colors, fonts, node shape, path style), so themes are swappable: "boulder" (default), "trail" and "halloween". The theme sets the colors; the hobby sets Wick's outfit.

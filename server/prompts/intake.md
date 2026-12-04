@@ -30,4 +30,4 @@ Language
 - Write every label, every finishLine and every avoid and taste entry in the language whose code is "language" ("en", "tr", "de"...). Keep ids in English kebab-case.
 
 mascotSet
-- Pick the closest from ["bouldering","photography","cooking","guitar","gardening","reading","explorer"]. If none clearly fits, use "explorer".
+- Pick the outfit that clearly fits the hobby from ["bouldering","photography","cooking","guitar","gardening","reading","explorer"]. "explorer" is only for outdoor hobbies of exploring (hiking, birdwatching, camping). If none clearly fits, use "none": a related but different hobby is not a fit (piano is not "guitar", chess is not "reading").

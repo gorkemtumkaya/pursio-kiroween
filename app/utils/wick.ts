@@ -1,6 +1,6 @@
 // Wick, the Pursio mascot: types and palettes.
 // The Pursio name, logo and the Wick mascot are not covered by the code license.
-import { MASCOT_SETS } from '#shared/utils/mascot-sets'
+import { DEFAULT_MASCOT_SET, MASCOT_SETS } from '#shared/utils/mascot-sets'
  
 export type WickTheme = 'trail' | 'boulder' | 'halloween'
 /**
@@ -20,7 +20,7 @@ export type WickOutfit =
   /** Crown and medal of a founding member. Never picked by the AI. */
   | 'founding'
  
-/** Outfit keys the AI may return in `mascot.set` (everything except 'none'). */
+/** Outfit keys the AI may return in `mascot.set`. 'none' is its answer when no outfit fits the hobby. */
 export const WICK_OUTFITS = MASCOT_SETS satisfies readonly WickOutfit[]
  
 export interface WickPalette {
@@ -63,7 +63,10 @@ export const WICK_PALETTES: Record<WickTheme, WickPalette> = {
   },
 }
 
-/** Narrow any string (e.g. from the AI response) to a valid outfit, falling back to 'explorer'. */
+/**
+ * Narrow any string (e.g. from the AI response) to a valid outfit.
+ * A value that is not a known outfit gives 'none': Wick wears nothing rather than an outfit that does not fit.
+ */
 export function toWickOutfit(value: string | null | undefined): WickOutfit {
-  return (WICK_OUTFITS as readonly string[]).includes(value ?? '') ? (value as WickOutfit) : 'explorer'
+  return (WICK_OUTFITS as readonly string[]).includes(value ?? '') ? (value as WickOutfit) : DEFAULT_MASCOT_SET
 }

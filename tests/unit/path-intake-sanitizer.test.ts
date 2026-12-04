@@ -70,10 +70,15 @@ describe('sanitizeIntakeProfile at each limit (Req 2.8, 16.6)', () => {
     expect(profileOf(base({ goal: { id: 'goal-2', label: 'changed label', finishLine: 'changed' } })).goal).toEqual(goal(2))
   })
 
-  it('an unknown outfit becomes explorer; a wrong level becomes null', () => {
+  it('an unknown outfit becomes none; a wrong level becomes null', () => {
     const profile = profileOf(base({ mascotSet: 'wizard', level: 'expert' }))
-    expect(profile.mascotSet).toBe('explorer')
+    expect(profile.mascotSet).toBe('none')
     expect(profile.level).toBeNull()
+  })
+
+  it('the answer "none" is kept, and so is a listed outfit', () => {
+    expect(profileOf(base({ mascotSet: 'none' })).mascotSet).toBe('none')
+    expect(profileOf(base({ mascotSet: 'explorer' })).mascotSet).toBe('explorer')
   })
 
   it('an answer that is not an object fails as unparsable', () => {

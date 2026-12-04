@@ -38,6 +38,6 @@ Learner profile
 - taste: shape the quests by these (dishes, materials, styles, songs). Keep the order in which the hobby is really learned.
 - known: skills the learner already has. Make exactly one node for each, as the first main nodes of section 1, in the given order, each with knownOptionId set to its "id". Use the skill's own words for the title. These nodes are not milestones and not side quests, and they do not count toward the 4 to 7 nodes of section 1: section 1 still has 4 to 7 other nodes after them.
 
-mascot.set: pick the closest from ["bouldering","photography","cooking","guitar","gardening","reading","explorer"]. If none clearly fits, use "explorer".
+mascot.set: pick the outfit that clearly fits the hobby from ["bouldering","photography","cooking","guitar","gardening","reading","explorer"]. "explorer" is only for outdoor hobbies of exploring (hiking, birdwatching, camping). If none clearly fits, use "none": a related but different hobby is not a fit (piano is not "guitar", chess is not "reading").
 
 If the input is not a real hobby or skill someone can practice (e.g. gibberish, a person's name, something harmful or illegal), return {"error":"not_a_hobby"} instead.

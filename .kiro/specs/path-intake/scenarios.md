@@ -153,7 +153,7 @@ stateDiagram-v2
 | B7 | Hobby where taste does not matter (chess, running) | Views the panel | `tasteOptions` is empty. No Taste chip unless the learner wrote a taste, and no taste question | 2.13, 5.1 | Confirmed |
 | B8 | Any profile with an avoid entry | Views the questions | No goal option, known skill option or taste option matches an avoid entry | 2.11 | Confirmed |
 | B9 | Panel open | Looks at the buttons | "Build my path" and "Skip, just build it", both in the panel. The "Build my path" button of the form above is not shown twice | 4.8 | Confirmed |
-| B10 | Panel open for guitar, or for sandwich making | Looks at Wick | Wick wears the outfit intake returned for the hobby (guitar, chef hat), from the moment the panel opens. An outfit value that is not known gives the default outfit | 2.7, 2.8, 4.1 | Confirmed |
+| B10 | Panel open for guitar, or for sandwich making | Looks at Wick | Wick wears the outfit intake returned for the hobby (guitar, chef hat), from the moment the panel opens. A hobby that no outfit fits (chess, piano), or an outfit value that is not known, gives Wick without an outfit | 2.7, 2.8, 4.1 | Confirmed |
 
 ### C. Chips
 
@@ -328,6 +328,10 @@ From the latency check of 2026-11-21.
 From the Panel review of 2026-11-21.
 
 40. **Longer Note.** The Note takes at most 800 characters instead of 400. The field keeps its size; the counter still appears at 40 left. Affects A3.
+
+From the owner's request of 2026-12-04.
+
+41. **No outfit when none fits.** When no outfit fits the hobby, Wick wears none and is drawn as it is. `explorer` is no longer the default outfit: intake and the generator answer `none`, and a value that is not known is read as `none`. This replaces "the default outfit" of decision 33. Details: [.kiro/changes/2026-12-04-wick-no-outfit-fallback.md](../../changes/2026-12-04-wick-no-outfit-fallback.md). Affects B10, H5.
 
 ## Open decisions
 
