@@ -90,4 +90,4 @@ To run them on a schedule against a deployed app, see "Video drain job" and "Fre
 Nuxt, Supabase and Kiro, and submitted to Kiroween 2026.
 
 ## License
-Code: [AGPL-3.0](LICENSE). The Pursio name, logo and the Wick mascot are not covered by the license; all rights reserved. See [TRADEMARKS.md](TRADEMARKS.md).
+Pursio is open source under [AGPL-3.0](LICENSE), so anyone can read, run and improve it, while hosted copies have to stay open too. The Pursio name, logo and Wick are not covered by this license; see [TRADEMARKS.md](TRADEMARKS.md).
