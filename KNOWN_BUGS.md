@@ -14,9 +14,6 @@ None open.
 
 | ID | Severity | Where | What | Suggested fix |
 |---|---|---|---|---|
-| APP-FRESH-02 | Low | Fresh video cards ([app/components/fresh/FreshVideoCard.vue](app/components/fresh/FreshVideoCard.vue)) | Reported by the owner: card layout needs fixes. Details still to be written down. | Compare with `dev_docs/Mobile · Fresh@1x.png` and `dev_docs/Desktop · Fresh@1x.png`. |
-| APP-FRESH-03 | Low | Fresh hero card ([app/components/fresh/FreshHeroCard.vue](app/components/fresh/FreshHeroCard.vue)) | Reported by the owner: hero card layout needs fixes. Details still to be written down. | Compare with the same Fresh mockups. |
-| APP-FRESH-06 | Medium | Best_Section order in [shared/utils/fresh-view.ts](shared/utils/fresh-view.ts) (Req 9.11) | Under "All skills" the Selected_Path's window fills the first 8 Best cards; other hobbies get the last 3 or 4. | Mix hobbies; plan `.kiro/changes/2026-11-17-fresh-layout-and-variety.md`, G4. |
 | APP-FRESH-08 | Medium | [server/utils/fresh/check.ts](server/utils/fresh/check.ts) (`sources.length === 0` → `storeAll([], [])`), [schedule.ts](server/utils/fresh/schedule.ts) `isDue` | A check with no Channel_Sources counts as a success, so the hobby is not checked again for 24 h even when sources appear minutes later. Seen 2026-11-17: coffee brewing checked at 20:30 with 0 sources, 2 sources added afterwards, never read. | Don't record a success (or use a short retry, e.g. 1 h) when the key had no sources. Needs a spec change (Req 4.13, 3.5). |
 | APP-SEC-01 | Medium | [server/utils/rate-limiter.ts](server/utils/rate-limiter.ts), used by [server/utils/llm-runtime.ts](server/utils/llm-runtime.ts), video and fresh runtimes | Limits are kept in memory per serverless instance, and keyed by user id. Anonymous accounts are free to create, so a script can spread tree generations over new sessions and over Vercel instances and spend the default LLM key beyond 10 per user per hour. The only brake is Supabase's anonymous sign-in limit per IP (documented in `supabase/README.md`). | Move the limit to Postgres (a counter table or function shared by all instances), and add a global daily cap on default-key calls. |
 
@@ -25,6 +22,30 @@ None open.
 None yet.
 
 ## Fixed
+
+### APP-FRESH-06 · Medium · One hobby filled the top of the Best section on Fresh
+- **Introduced:** 48cbf1a (2026-11-15), shipped in v0.4.0
+- **Fixed in:** 1f91d19, v0.5.0
+- **Impact while it existed:** under "All skills" the selected path's skills filled the first 8 Best cards; the other hobbies got the last 3 or 4.
+- **Data / analytics impact:** none
+- **Fix:** no fix of its own. The Fresh rebuild removed the Best_Section: each hobby has its own section and row. The owner confirmed on 2026-12-04 that it is fixed. Details: `.kiro/specs/fresh-v2/changes.md`, G4
+- **Tests:** [tests/property/fresh-v2-sections.property.test.ts](tests/property/fresh-v2-sections.property.test.ts), [tests/unit/fresh-v2-view.test.ts](tests/unit/fresh-v2-view.test.ts)
+
+### APP-FRESH-02 · Low · Fresh video card layout needed fixes
+- **Introduced:** 48cbf1a (2026-11-15), shipped in v0.4.0
+- **Fixed in:** 1f91d19, v0.5.0: the last change to [FreshVideoCard.vue](app/components/fresh/FreshVideoCard.vue). The owner confirmed on 2026-12-04 that it is fixed
+- **Impact while it existed:** the card layout on Fresh did not match the mockups. Reported by the owner on 2026-11-17; the details were never written down.
+- **Data / analytics impact:** none
+- **Fix:** the card was rebuilt with the Fresh page. Details: `.kiro/specs/fresh-v2/changes.md`, G5
+- **Tests:** none (layout)
+
+### APP-FRESH-03 · Low · Fresh hero card layout needed fixes
+- **Introduced:** 48cbf1a (2026-11-15), shipped in v0.4.0
+- **Fixed in:** 1f91d19, v0.5.0: the last change to [FreshHeroCard.vue](app/components/fresh/FreshHeroCard.vue). The owner confirmed on 2026-12-04 that it is fixed
+- **Impact while it existed:** the hero card layout on Fresh did not match the mockups. Reported by the owner on 2026-11-17; the details were never written down.
+- **Data / analytics impact:** none
+- **Fix:** the hero card was rebuilt with the Fresh page. Details: `.kiro/specs/fresh-v2/changes.md`, G7
+- **Tests:** none (layout)
 
 ### APP-FRESH-07 · High · The Fresh check job never ran in production
 - **Introduced:** 6b0f02f (2026-11-15), shipped in v0.4.0: the `fresh-check` cron was scheduled before its Vault secrets existed

@@ -4,7 +4,7 @@ Reported by the owner on 2026-11-17 with a desktop screenshot: "All skills" must
 
 - **Repos and branches:** `pursio` `main`
 - **State:** uncommitted
-- **Status:** 3 of 4 done (G4 planned, waiting for a decision)
+- **Status:** 3 of 4 done; G4 dropped, because the Fresh rebuild (v0.5.0, spec fresh-v2) removed the Best_Section
 - **Size:** 10 files changed, 1 added (this file), in 3 groups
 
 ## Scenarios
@@ -18,7 +18,7 @@ Reported by the owner on 2026-11-17 with a desktop screenshot: "All skills" must
 | S5 | "For <current skill>" chip | Select it | Every video of that skill, no cap | APP-FRESH-01 | Done |
 | S6 | Desktop, wide window | Open Fresh | Main column and Sources panel sit centered with the same max width as Quests and Profile | APP-FRESH-05 | Done |
 | S7 | Mobile | Open Fresh | Layout unchanged; Sources sheet still opens from the header (must stay) | | Done |
-| S8 | "All skills", 3+ hobbies, Selected_Path Meditation | Open Fresh | Best mixes hobbies near the top instead of 8 Meditation cards first (decision 3) | APP-FRESH-06 | Planned |
+| S8 | "All skills", 3+ hobbies, Selected_Path Meditation | Open Fresh | Best mixes hobbies near the top instead of 8 Meditation cards first (decision 3) | APP-FRESH-06 | Dropped: no Best_Section since v0.5.0 |
 
 ## Review order
 
@@ -61,7 +61,9 @@ Reported by the owner on 2026-11-17 with a desktop screenshot: "All skills" must
 
 - **Not changed:** card and hero card layout (APP-FRESH-02, 03), a separate task.
 
-### G4. Mix hobbies in the Best_Section (APP-FRESH-06, S8) — planned
+### G4. Mix hobbies in the Best_Section (APP-FRESH-06, S8) — dropped
+
+Not done. The Fresh rebuild in 1f91d19 (v0.5.0, spec fresh-v2) removed the Best_Section, so the bug no longer exists; APP-FRESH-06 was closed in the ledger on 2026-12-04. The planned text below is kept as history.
 
 **Cause:** Req 9.11 orders the Best_Section path by path: the Selected_Path's whole Current_Window (3 skills × 3 cards, minus the hero) comes before any other hobby, so with BEST_MAX 12 only 3 or 4 cards are left for the other hobbies, at the bottom ([fresh-view.ts](../../shared/utils/fresh-view.ts), `bestPathOrder` and the Best loop). **Planned change:** depends on decision 3.
 
@@ -70,7 +72,7 @@ Reported by the owner on 2026-11-17 with a desktop screenshot: "All skills" must
 1. **What counts toward the 3?** Decided 2026-11-17 by the owner: the whole page, in display order Hero, New, Best, so new videos use a skill's slots first. Free slots go to the next skills.
 2. **Cap under "For <current skill>"?** Decided 2026-11-17 by the owner: no cap there; it applies under "All skills" and the path chips.
 
-3. **How should "All skills" mix hobbies in Best?** Open. (a) Round-robin by window position: current skill of each path (Selected_Path first), then the 2nd window skill of each path, and so on, up to 3 cards per skill as now. (b) Round-robin by card: one card per path in turn. (c) Keep path by path. Recommendation: (a); every hobby's current skill shows in the first rows and skills stay grouped. Affects S8. Path chips and "For <current skill>" are unchanged by any option.
+3. **How should "All skills" mix hobbies in Best?** No longer needed (see G4). Options at the time: (a) Round-robin by window position: current skill of each path (Selected_Path first), then the 2nd window skill of each path, and so on, up to 3 cards per skill as now. (b) Round-robin by card: one card per path in turn. (c) Keep path by path. Recommendation: (a); every hobby's current skill shows in the first rows and skills stay grouped. Affects S8. Path chips and "For <current skill>" are unchanged by any option.
 
 ## Verification
 
